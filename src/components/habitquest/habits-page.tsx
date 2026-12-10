@@ -17,7 +17,7 @@ import { previewUndoWalletImpact } from "~/lib/habitquest/habit-mutations";
 import { useHabitQuestStore } from "~/store/habitquest-store";
 import type { Habit } from "~/types/habitquest";
 
-type HabitsFilter = "all" | "due" | "completed";
+type HabitsFilter = "all" | "due" | "completed" | "paused" | "archived";
 
 export function HabitsPage() {
   const [modalOpen, setModalOpen] = useState(false);
@@ -31,6 +31,10 @@ export function HabitsPage() {
     createHabit,
     updateHabit,
     deleteHabit,
+    archiveHabit,
+    restoreHabit,
+    pauseHabit,
+    resumeHabit,
     completeHabitForToday,
     uncompleteHabitForToday,
     recordCompletionReflection,
@@ -64,17 +68,38 @@ export function HabitsPage() {
     [completions, habits, today],
   );
 
+  const activeHabits = useMemo(
+    () => habits.filter((habit) => !habit.archivedAt),
+    [habits],
+  );
+  const pausedHabits = useMemo(
+    () => activeHabits.filter((habit) => Boolean(habit.pausedAt)),
+    [activeHabits],
+  );
+  const archivedHabits = useMemo(
+    () => habits.filter((habit) => Boolean(habit.archivedAt)),
+    [habits],
+  );
+
   const visibleHabits = useMemo(() => {
     if (filter === "due") {
       return sortHabitsByLoop(dueHabits, { completedIds: completedHabitIds });
     }
 
     if (filter === "completed") {
-      return sortHabitsByLoop(habits.filter((habit) => completedHabitIds.has(habit.id)));
+      return sortHabitsByLoop(activeHabits.filter((habit) => completedHabitIds.has(habit.id)));
     }
 
-    return sortHabitsByLoop(habits, { completedIds: completedHabitIds });
-  }, [completedHabitIds, dueHabits, filter, habits]);
+    if (filter === "paused") {
+      return sortHabitsByLoop(pausedHabits);
+    }
+
+    if (filter === "archived") {
+      return sortHabitsByLoop(archivedHabits);
+    }
+
+    return sortHabitsByLoop(activeHabits, { completedIds: completedHabitIds });
+  }, [activeHabits, archivedHabits, completedHabitIds, dueHabits, filter, pausedHabits]);
 
   if (!hydrated) {
     return (
@@ -125,9 +150,11 @@ export function HabitsPage() {
         <div className="scrollbar-none -mx-1 mb-5 flex max-w-full snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-1 pb-1 touch-pan-x sm:flex-wrap sm:overflow-visible sm:pb-0">
           {(
             [
-              ["all", `All (${habits.length})`],
+              ["all", `All (${activeHabits.length})`],
               ["due", `Due today (${dueHabits.length})`],
               ["completed", `Done today (${completedHabitIds.size})`],
+              ["paused", `Paused (${pausedHabits.length})`],
+              ["archived", `Archived (${archivedHabits.length})`],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -159,7 +186,11 @@ export function HabitsPage() {
               ? "No habits yet. Add one to start today's list."
               : filter === "due"
                 ? "Nothing is due today. Browse All, or add a daily habit."
-                : "Nothing finished today yet. Mark a due habit done to see it here."
+                : filter === "paused"
+                  ? "No habits are paused."
+                  : filter === "archived"
+                    ? "No archived habits. Archiving hides a habit without deleting its history."
+                    : "Nothing finished today yet. Mark a due habit done to see it here."
           }
           emptyActionLabel={filter === "all" || filter === "due" ? "Add a habit" : undefined}
           onEmptyAction={
@@ -182,6 +213,10 @@ export function HabitsPage() {
             setModalOpen(true);
           }}
           onDelete={deleteHabit}
+          onArchive={archiveHabit}
+          onRestore={restoreHabit}
+          onPause={pauseHabit}
+          onResume={resumeHabit}
         />
       </GlassCard>
 

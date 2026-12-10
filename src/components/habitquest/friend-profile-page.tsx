@@ -21,11 +21,16 @@ export function FriendProfilePage({ userId }: { userId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [uidCopied, setUidCopied] = useState(false);
+  const [queryUserId, setQueryUserId] = useState(userId);
+  if (userId !== queryUserId) {
+    setQueryUserId(userId);
+    setLoading(true);
+    setError(null);
+    setProfile(null);
+  }
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(null);
     void getFriendProfileRequest(userId).then((result) => {
       if (cancelled) {
         return;

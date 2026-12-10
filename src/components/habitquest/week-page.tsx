@@ -5,7 +5,7 @@ import { ChallengeCard } from "~/components/habitquest/challenge-card";
 import { GlassCard } from "~/components/habitquest/glass-card";
 import { WeeklyReviewCard } from "~/components/habitquest/weekly-review-card";
 import { PAGE_HEROES } from "~/lib/habitquest/copy";
-import { getWeeklyCompletionCapacity, isFeatureUnlocked } from "~/lib/habitquest/utils";
+import { getWeeklyCompletionCapacity, isFeatureUnlocked, selectCurrentChallenge } from "~/lib/habitquest/utils";
 import { useHabitQuestStore } from "~/store/habitquest-store";
 
 export function WeekPage() {
@@ -20,7 +20,7 @@ export function WeekPage() {
   } = useHabitQuestStore((state) => state);
   const hero = PAGE_HEROES.week;
 
-  const weeklyChallenge = challenges.find((challenge) => challenge.period === "weekly") ?? null;
+  const weeklyChallenge = selectCurrentChallenge(challenges, "weekly");
   const weeklyGoalQuiet = Boolean(
     weeklyChallenge &&
       weeklyChallenge.progress === 0 &&

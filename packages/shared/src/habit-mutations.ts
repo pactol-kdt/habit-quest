@@ -1,3 +1,4 @@
+import { isArchivedOnDate, isPausedOnDate } from "./habit-lifecycle";
 import { applyCritMultiplier, createDefaultRewardSystems, decrementCombo, getActiveShieldDates, reconcileTodayCombo, rollCritForHabit, updateCombo } from "./rewards";
 import { settleHabitDayProgress } from "./day-settlement";
 import {
@@ -117,6 +118,12 @@ export function applyCompleteHabitForToday(
   const habit = data.habits.find((entry) => entry.id === habitId);
   if (!habit) {
     return { ok: false, error: "Habit not found." };
+  }
+  if (isArchivedOnDate(habit, today) || habit.archivedAt) {
+    return { ok: false, error: "This habit is archived." };
+  }
+  if (isPausedOnDate(habit, today)) {
+    return { ok: false, error: "This habit is paused." };
   }
 
   const minimum = Boolean(options.minimum);

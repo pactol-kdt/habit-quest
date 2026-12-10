@@ -1,4 +1,6 @@
+import { describeChallengePayout } from "./challenge-payout";
 import { DAILY_LOGIN_COINS, MAX_STREAK_FREEZES } from "./constants";
+import { refreshHabitLifecycle } from "./habit-lifecycle";
 import { settleHabitDayProgress } from "./day-settlement";
 import {
   createCelebration,
@@ -111,29 +113,19 @@ function applyChallengeReward(
   today: string,
   options: { autoClaimed?: boolean } = {},
 ) {
-  if (challenge.reward.coins > 0) {
-    appendCoins(
-      data,
-      challenge.reward.coins,
-      options.autoClaimed ? `${challenge.title} (auto-claimed)` : challenge.title,
-      floatingRewards,
-    );
+  const payout = describeChallengePayout(data.shopItems, challenge);
+  const label = options.autoClaimed ? `${challenge.title} (auto-claimed)` : challenge.title;
+
+  if (payout.coins > 0) {
+    appendCoins(data, payout.coins, label, floatingRewards);
   }
 
-  if (challenge.reward.exp > 0) {
-    appendExp(
-      data,
-      challenge.reward.exp,
-      "challenge",
-      options.autoClaimed ? `${challenge.title} (auto-claimed)` : challenge.title,
-      floatingRewards,
-      today,
-    );
+  if (payout.exp > 0) {
+    appendExp(data, payout.exp, "challenge", label, floatingRewards, today);
   }
 
-  if (challenge.reward.titleItemId) {
-    const titleId = challenge.reward.titleItemId;
-    const alreadyOwned = data.shopItems.some((item) => item.id === titleId && item.owned);
+  if (payout.titleItemId) {
+    const titleId = payout.titleItemId;
     data.shopItems = data.shopItems.map((item) =>
       item.id === titleId
         ? {
@@ -142,7 +134,7 @@ function applyChallengeReward(
           }
         : item,
     );
-    if (!alreadyOwned) {
+    if (!payout.titleAlreadyOwned) {
       celebrations.push(
         createCelebration(
           "unlock",
@@ -150,11 +142,10 @@ function applyChallengeReward(
           data.shopItems.find((item) => item.id === titleId)?.name ?? "",
         ),
       );
-    } else {
-      const repeatBonus = challenge.period === "monthly" ? 25 : 10;
+    } else if (payout.repeatBonusCoins > 0) {
       appendCoins(
         data,
-        repeatBonus,
+        payout.repeatBonusCoins,
         options.autoClaimed
           ? `${challenge.title} repeat bonus (auto-claimed)`
           : `${challenge.title} repeat bonus`,
@@ -209,6 +200,10 @@ export function resolvePersistentGameState(
   const celebrations: CelebrationEvent[] = [];
   let settlementRecap: SettlementRecap | null = null;
   const today = options.today ?? getTodayDateKey();
+  data = {
+    ...data,
+    habits: data.habits.map((habit) => refreshHabitLifecycle(habit, today)),
+  };
 
   if (options.processDailyLogin) {
     const alreadyClaimed = hasClaimedDailyReward(data.dailyRewards, "login", today);

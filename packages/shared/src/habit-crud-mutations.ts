@@ -1,5 +1,15 @@
+import {
+  appendSchedulePeriod,
+  archiveHabitRecord,
+  initialSchedulePeriod,
+  isArchivedOnDate,
+  isPausedOnDate,
+  pauseHabitRecord,
+  restoreHabitRecord,
+  resumeHabitRecord,
+} from "./habit-lifecycle";
 import { clearBrokenStackLinks, canLinkStackAfter, wouldCreateStackCycle } from "./habit-loop";
-import { createId, normalizeFormValues } from "./utils";
+import { createId, getTodayDateKey, normalizeFormValues } from "./utils";
 import type { Habit, HabitFormValues, HabitQuestData } from "./types";
 
 export type HabitCrudResult =
@@ -93,7 +103,14 @@ export function applyCreateHabit(
     stackAfterHabitId: link.stackAfterHabitId,
     createdAt: now,
     updatedAt: now,
+    archivedAt: null,
+    pausedAt: null,
+    pauseUntil: null,
+    pauseIntervals: [],
+    archiveIntervals: [],
+    schedulePeriods: [],
   };
+  habit.schedulePeriods = initialSchedulePeriod(habit);
 
   return {
     ok: true,
@@ -127,11 +144,17 @@ export function applyUpdateHabit(
     return { ok: false, error: link.error };
   }
 
+  const scheduleChanged =
+    existing.recurrence !== fields.recurrence ||
+    existing.customDays.join(",") !== fields.customDays.join(",");
   const habit: Habit = {
     ...existing,
     ...fields,
     stackAfterHabitId: link.stackAfterHabitId,
     updatedAt: new Date().toISOString(),
+    schedulePeriods: scheduleChanged
+      ? appendSchedulePeriod(existing, fields.recurrence, fields.customDays, getTodayDateKey())
+      : existing.schedulePeriods ?? [],
   };
 
   return {
@@ -165,6 +188,120 @@ export function applyDeleteHabit(
       ),
     },
     habit: null,
+    habitId,
+    removedExpHistoryIds: [],
+  };
+}
+
+export function applyArchiveHabit(
+  data: HabitQuestData,
+  habitId: string,
+  today = getTodayDateKey(),
+): HabitCrudResult {
+  const habit = data.habits.find((entry) => entry.id === habitId);
+  if (!habit) {
+    return { ok: false, error: "Habit not found." };
+  }
+  if (isArchivedOnDate(habit, today) || habit.archivedAt) {
+    return { ok: false, error: "This habit is already archived." };
+  }
+
+  const archived = { ...archiveHabitRecord(habit, today), stackAfterHabitId: null };
+  return {
+    ok: true,
+    data: {
+      ...data,
+      habits: clearBrokenStackLinks(
+        data.habits.map((entry) => (entry.id === habitId ? archived : entry)),
+        habitId,
+      ),
+    },
+    habit: archived,
+    habitId,
+    removedExpHistoryIds: [],
+  };
+}
+
+export function applyRestoreHabit(
+  data: HabitQuestData,
+  habitId: string,
+  today = getTodayDateKey(),
+): HabitCrudResult {
+  const habit = data.habits.find((entry) => entry.id === habitId);
+  if (!habit) {
+    return { ok: false, error: "Habit not found." };
+  }
+  if (!habit.archivedAt && !isArchivedOnDate(habit, today)) {
+    return { ok: false, error: "This habit is not archived." };
+  }
+
+  const restored = restoreHabitRecord(habit, today);
+  return {
+    ok: true,
+    data: {
+      ...data,
+      habits: data.habits.map((entry) => (entry.id === habitId ? restored : entry)),
+    },
+    habit: restored,
+    habitId,
+    removedExpHistoryIds: [],
+  };
+}
+
+export function applyPauseHabit(
+  data: HabitQuestData,
+  habitId: string,
+  pauseUntil: string | null,
+  today = getTodayDateKey(),
+): HabitCrudResult {
+  const habit = data.habits.find((entry) => entry.id === habitId);
+  if (!habit) {
+    return { ok: false, error: "Habit not found." };
+  }
+  if (habit.archivedAt || isArchivedOnDate(habit, today)) {
+    return { ok: false, error: "Restore this habit before pausing it." };
+  }
+  if (pauseUntil !== null && !/^\d{4}-\d{2}-\d{2}$/.test(pauseUntil)) {
+    return { ok: false, error: "Pick a resume date." };
+  }
+  if (pauseUntil !== null && pauseUntil <= today) {
+    return { ok: false, error: "Pick a later date. That day is when it starts again." };
+  }
+
+  const paused = pauseHabitRecord(habit, pauseUntil, today);
+  return {
+    ok: true,
+    data: {
+      ...data,
+      habits: data.habits.map((entry) => (entry.id === habitId ? paused : entry)),
+    },
+    habit: paused,
+    habitId,
+    removedExpHistoryIds: [],
+  };
+}
+
+export function applyResumeHabit(
+  data: HabitQuestData,
+  habitId: string,
+  today = getTodayDateKey(),
+): HabitCrudResult {
+  const habit = data.habits.find((entry) => entry.id === habitId);
+  if (!habit) {
+    return { ok: false, error: "Habit not found." };
+  }
+  if (!habit.pausedAt && !isPausedOnDate(habit, today)) {
+    return { ok: false, error: "This habit is not paused." };
+  }
+
+  const resumed = resumeHabitRecord(habit, today);
+  return {
+    ok: true,
+    data: {
+      ...data,
+      habits: data.habits.map((entry) => (entry.id === habitId ? resumed : entry)),
+    },
+    habit: resumed,
     habitId,
     removedExpHistoryIds: [],
   };

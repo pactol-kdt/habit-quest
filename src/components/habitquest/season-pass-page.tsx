@@ -9,7 +9,7 @@ import { PAGE_HEROES } from "~/lib/habitquest/copy";
 import { SEASON_PASS_XP_PER_LEVEL } from "~/lib/habitquest/constants";
 import { cn } from "~/lib/ui/cn";
 import { getActiveQuestArc } from "~/lib/habitquest/rewards";
-import { formatNumber, isFeatureUnlocked } from "~/lib/habitquest/utils";
+import { formatNumber, isFeatureUnlocked, selectCurrentChallenge } from "~/lib/habitquest/utils";
 import { useEffectiveProgress } from "~/hooks/use-effective-progress";
 import { useHabitQuestStore } from "~/store/habitquest-store";
 
@@ -29,7 +29,7 @@ export function SeasonPassPage() {
   } = useHabitQuestStore((state) => state);
   const { seasonPass, questArcs } = useEffectiveProgress();
   const hero = PAGE_HEROES.season;
-  const monthlyChallenge = challenges.find((challenge) => challenge.period === "monthly") ?? null;
+  const monthlyChallenge = selectCurrentChallenge(challenges, "monthly");
   const monthlyUnlocked = isFeatureUnlocked(levelUnlocks, "monthly-challenges");
   const monthlyRequiredLevel = levelUnlocks.find(
     (unlock) => unlock.feature === "monthly-challenges",

@@ -1,10 +1,10 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useIsClient } from "~/hooks/use-is-client";
 import { createPortal } from "react-dom";
 import { ConfirmDialog } from "~/components/habitquest/confirm-dialog";
-import { ExpIcon } from "~/components/habitquest/icons/exp-icon";
 import { useDialogA11y } from "~/hooks/use-dialog-a11y";
 import { CLEARED_TODAY_LABEL, DIFFICULTY_LABELS } from "~/lib/habitquest/constants";
 import { describeRecurrence, formatNumber, getDifficultyExp } from "~/lib/habitquest/utils";
@@ -42,6 +42,10 @@ interface HabitListProps {
   } | null;
   onEdit: (habit: Habit) => void;
   onDelete: (habitId: string) => void;
+  onArchive?: (habitId: string) => void;
+  onRestore?: (habitId: string) => void;
+  onPause?: (habitId: string, pauseUntil: string | null) => void;
+  onResume?: (habitId: string) => void;
 }
 
 function pendingHabitLabel(action: HabitPendingAction | undefined) {
@@ -56,6 +60,14 @@ function pendingHabitLabel(action: HabitPendingAction | undefined) {
       return "Creating…";
     case "update":
       return "Saving…";
+    case "archive":
+      return "Archiving…";
+    case "restore":
+      return "Restoring…";
+    case "pause":
+      return "Pausing…";
+    case "resume":
+      return "Resuming…";
     default:
       return "Working…";
   }
@@ -81,6 +93,10 @@ export function HabitList({
   evaluateUndo,
   onEdit,
   onDelete,
+  onArchive,
+  onRestore,
+  onPause,
+  onResume,
 }: HabitListProps) {
   const catalog = allHabits ?? habits;
   const [menuHabit, setMenuHabit] = useState<Habit | null>(null);
@@ -190,6 +206,15 @@ export function HabitList({
                     {isNext ? (
                       <span className="shrink-0 rounded-full bg-cyan-300/20 px-2 py-0.5 text-[11px] uppercase tracking-[0.16em] text-cyan-100">
                         Next
+                      </span>
+                    ) : null}
+                    {habit.archivedAt ? (
+                      <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
+                        Archived
+                      </span>
+                    ) : habit.pausedAt ? (
+                      <span className="shrink-0 rounded-full bg-amber-300/15 px-2 py-0.5 text-[11px] uppercase tracking-[0.16em] text-amber-100">
+                        Paused
                       </span>
                     ) : null}
                   </div>
@@ -321,6 +346,38 @@ export function HabitList({
           setDeleteHabit(menuHabit);
           setMenuHabit(null);
         }}
+        onArchive={
+          onArchive
+            ? (habitId) => {
+                onArchive(habitId);
+                setMenuHabit(null);
+              }
+            : undefined
+        }
+        onRestore={
+          onRestore
+            ? (habitId) => {
+                onRestore(habitId);
+                setMenuHabit(null);
+              }
+            : undefined
+        }
+        onPause={
+          onPause
+            ? (habitId, pauseUntil) => {
+                onPause(habitId, pauseUntil);
+                setMenuHabit(null);
+              }
+            : undefined
+        }
+        onResume={
+          onResume
+            ? (habitId) => {
+                onResume(habitId);
+                setMenuHabit(null);
+              }
+            : undefined
+        }
       />
 
       <ConfirmDialog
@@ -391,26 +448,42 @@ function detailValue(value: string) {
   return trimmed || "Not set";
 }
 
+function tomorrowDateKey() {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  const year = date.getFullYear();
+  const month = `${date.getMonth() + 1}`.padStart(2, "0");
+  const day = `${date.getDate()}`.padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 function HabitDetailDialog({
   habit,
   habits,
   onClose,
   onEdit,
   onDelete,
+  onArchive,
+  onRestore,
+  onPause,
+  onResume,
 }: {
   habit: Habit | null;
   habits: Habit[];
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onArchive?: (habitId: string) => void;
+  onRestore?: (habitId: string) => void;
+  onPause?: (habitId: string, pauseUntil: string | null) => void;
+  onResume?: (habitId: string) => void;
 }) {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsClient();
+  const [pausingId, setPausingId] = useState<string | null>(null);
+  const pausing = habit !== null && pausingId === habit.id;
+  const [resumeOn, setResumeOn] = useState(tomorrowDateKey);
   const panelRef = useRef<HTMLDivElement>(null);
   useDialogA11y(panelRef, onClose);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   if (!mounted) {
     return null;
@@ -473,6 +546,87 @@ function HabitDetailDialog({
                 value={`${DIFFICULTY_LABELS[habit.difficulty]} · ${getDifficultyExp(habit.difficulty)} EXP`}
               />
               <DetailRow label="How often" value={describeRecurrence(habit)} />
+              {habit.archivedAt ? (
+                <p className="text-sm leading-6 text-[var(--color-text-muted)]">
+                  Archived. It stays off Today and stops reminders. Past finishes, coins, and level progress stay. Restoring brings it back from today.
+                </p>
+              ) : habit.pausedAt ? (
+                <p className="text-sm leading-6 text-[var(--color-text-muted)]">
+                  {habit.pauseUntil
+                    ? `Paused until ${habit.pauseUntil}. It comes back that day. A paused day is not a finish and does not send a reminder.`
+                    : "Paused until you resume. It is not due, and it does not send reminders."}
+                </p>
+              ) : null}
+              {onArchive || onRestore || onPause || onResume ? (
+                <div className="grid gap-2">
+                  {habit.archivedAt && onRestore ? (
+                    <button
+                      type="button"
+                      onClick={() => onRestore(habit.id)}
+                      className="min-h-11 rounded-full border border-white/15 px-4 py-2 text-sm text-white"
+                    >
+                      Restore habit
+                    </button>
+                  ) : null}
+                  {!habit.archivedAt && habit.pausedAt && onResume ? (
+                    <button
+                      type="button"
+                      onClick={() => onResume(habit.id)}
+                      className="min-h-11 rounded-full border border-white/15 px-4 py-2 text-sm text-white"
+                    >
+                      Resume now
+                    </button>
+                  ) : null}
+                  {!habit.archivedAt && !habit.pausedAt && onPause ? (
+                    pausing ? (
+                      <div className="grid gap-2 rounded-2xl border border-white/10 bg-white/5 p-3">
+                        <label className="grid gap-1 text-sm text-[var(--color-text-muted)]" htmlFor="pause-until">
+                          Resume on
+                          <input
+                            id="pause-until"
+                            type="date"
+                            min={tomorrowDateKey()}
+                            value={resumeOn}
+                            onChange={(event) => setResumeOn(event.target.value)}
+                            className="min-h-11 rounded-xl border border-white/10 bg-slate-950 px-3 text-white"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => onPause(habit.id, resumeOn)}
+                          className="min-h-11 rounded-full border border-white/15 px-4 py-2 text-sm text-white"
+                        >
+                          Pause until that day
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onPause(habit.id, null)}
+                          className="min-h-11 rounded-full border border-white/15 px-4 py-2 text-sm text-white"
+                        >
+                          Pause until I resume
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setPausingId(habit.id)}
+                        className="min-h-11 rounded-full border border-white/15 px-4 py-2 text-sm text-white"
+                      >
+                        Pause habit
+                      </button>
+                    )
+                  ) : null}
+                  {!habit.archivedAt && onArchive ? (
+                    <button
+                      type="button"
+                      onClick={() => onArchive(habit.id)}
+                      className="min-h-11 rounded-full border border-white/15 px-4 py-2 text-sm text-[var(--color-text-muted)]"
+                    >
+                      Archive habit
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
             <div className="flex items-center justify-end gap-2 border-t border-white/10 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <button

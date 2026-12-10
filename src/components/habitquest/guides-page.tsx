@@ -37,8 +37,16 @@ const GUIDE_SECTIONS = [
     body: "On Today the pet, Kip, stands in the portrait spot and says one cheering line in a chat bubble. The line is chosen at random and changes when you refresh or finish a habit. Kip starts as an egg and hatches on your first finish, then changes form at 10, 30, 100, and 300 finishes. Easy and hard habits count the same. Undo today takes that finish off the count. A missed day leaves Kip where it is. The name stays Kip. Friends see the form, and Activity tells them when it changes.",
   },
   {
+    title: "Pause",
+    body: "Open a habit in Habits and pause it until a date, or until you resume it. The date you pick is the day it starts again. While paused it leaves Today and reminders, and it does not earn a finish. History stays. A pause does not keep the calendar streak alive.",
+  },
+  {
+    title: "Archive",
+    body: "Archive a habit in Habits when you want it out of Today without losing it. It stops future reminders. Open Archived to restore it. Past finishes, coins, level progress, and Kip stay.",
+  },
+  {
     title: "Streaks & freezes",
-    body: `Complete at least one habit each day to keep your streak. Freezes auto-spend when you miss exactly one day and return the next morning — that protected day still counts, so 10 days + one freeze + 10 days is a 21-day streak. Earn freezes at ${FREEZE_MILESTONES_LABEL}-day milestones, or buy one for ${STREAK_FREEZE_COST} coins (max ${MAX_STREAK_FREEZES} held).`,
+    body: `Complete at least one habit each day to keep your streak. Pausing a habit does not protect that streak. Freezes auto-spend when you miss exactly one day and return the next morning — that protected day still counts, so 10 days + one freeze + 10 days is a 21-day streak. Earn freezes at ${FREEZE_MILESTONES_LABEL}-day milestones, or buy one in the Shop for ${STREAK_FREEZE_COST} coins (max ${MAX_STREAK_FREEZES} held). The Shop shows how many you hold and the last day a freeze protected.`,
   },
   {
     title: "Comeback bonus",
@@ -46,7 +54,7 @@ const GUIDE_SECTIONS = [
   },
   {
     title: "This week",
-    body: "Complete 15 habits this week. The bar on Today tracks that goal, and you claim it there when it is full. Week shows the same goal. The first time you finish it grants a title; later weeks keep coins and level progress plus a small repeat bonus.",
+    body: "Complete 15 habits this week. The bar on Today tracks that goal, and you claim it there when it is full. Week shows the same goal. The first time you finish it grants a title. Later weeks pay the same coins and level progress, plus 6 coins. The monthly climb pays 15 coins once its title is already yours. Claiming it and letting the period end pay the same.",
   },
   {
     title: "Undo today",

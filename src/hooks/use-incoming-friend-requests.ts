@@ -180,19 +180,31 @@ export function useIncomingFriendRequestCount() {
   const authUserId = useHabitQuestStore((state) => state.authUser?.id ?? null);
   const pathname = usePathname();
   const [count, setCount] = useState(cachedUserId === authUserId ? cachedCount : 0);
+  const [trackedUserId, setTrackedUserId] = useState(authUserId);
+  if (authUserId !== trackedUserId) {
+    setTrackedUserId(authUserId);
+    const peeked = authUserId ? peekFriendsSnapshot(authUserId) : null;
+    setCount(
+      peeked
+        ? peeked.result.requests.filter((request) => request.direction === "incoming").length
+        : 0,
+    );
+  }
 
   useEffect(() => {
     if (!authUserId) {
-      setCount(0);
       return;
     }
 
     const onChange = (next: number) => setCount(next);
     listeners.add(onChange);
-    const peeked = peekFriendsSnapshot(authUserId);
-    if (peeked) {
+    void Promise.resolve().then(() => {
+      const peeked = peekFriendsSnapshot(authUserId);
+      if (!peeked) {
+        return;
+      }
       setCount(peeked.result.requests.filter((request) => request.direction === "incoming").length);
-    }
+    });
     if (pathname === "/friends") {
       return () => {
         listeners.delete(onChange);

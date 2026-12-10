@@ -7,6 +7,7 @@ import { PulseOnChange } from "~/components/habitquest/pulse-on-change";
 import { ProfilePanel } from "~/components/habitquest/profile-panel";
 import { PurchaseModal } from "~/components/habitquest/purchase-modal";
 import { ShopItemCard } from "~/components/habitquest/shop-item-card";
+import { StreakFreezeCard } from "~/components/habitquest/streak-freeze-card";
 import { isStarterCosmetic } from "~/lib/habitquest/catalog";
 import { PAGE_HEROES } from "~/lib/habitquest/copy";
 import { previewPurchaseUndoRisk } from "~/lib/habitquest/habit-mutations";
@@ -79,6 +80,8 @@ export function ShopPage() {
           </div>
         </div>
       </GlassCard>
+
+      <StreakFreezeCard />
 
       <div className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
         <ProfilePanel

@@ -174,6 +174,19 @@ export async function deleteHabitRequest(habitId: string): Promise<HabitCrudActi
   );
 }
 
+export async function habitLifecycleRequest(
+  habitId: string,
+  action: "archive" | "restore" | "pause" | "resume",
+  pauseUntil: string | null = null,
+): Promise<HabitCrudActionResult> {
+  return asCommand<HabitCrudActionResult>(
+    await v1Request(`/habits/${encodeURIComponent(habitId)}/lifecycle`, {
+      method: "POST",
+      json: { action, pauseUntil },
+    }),
+  );
+}
+
 export async function purchaseShopItemRequest(itemId: string): Promise<ShopPurchaseResult> {
   return asCommand<ShopPurchaseResult>(await v1Request("/shop/purchases", { json: { itemId } }));
 }

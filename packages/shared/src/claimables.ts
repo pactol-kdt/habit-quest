@@ -1,4 +1,4 @@
-import { isFeatureUnlocked } from "./utils";
+import { isFeatureUnlocked, selectCurrentChallenge } from "./utils";
 import type { HabitQuestData } from "./types";
 
 export type ClaimableKind = "challenge" | "quest" | "season";
@@ -17,7 +17,12 @@ export type ClaimableReward = {
 export function listClaimableRewards(data: HabitQuestData): ClaimableReward[] {
   const items: ClaimableReward[] = [];
 
-  for (const challenge of data.challenges) {
+  const currentChallenges = [
+    selectCurrentChallenge(data.challenges, "weekly"),
+    selectCurrentChallenge(data.challenges, "monthly"),
+  ].filter((challenge): challenge is NonNullable<typeof challenge> => Boolean(challenge));
+
+  for (const challenge of currentChallenges) {
     const weeklyOk =
       challenge.period === "weekly" &&
       isFeatureUnlocked(data.levelUnlocks, "weekly-challenges");

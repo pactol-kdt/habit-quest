@@ -10,7 +10,8 @@ import {
 } from "~/lib/auth/session";
 import { hashPassword, verifyPassword } from "~/lib/auth/password";
 import { ensureDatabase } from "~/lib/db";
-import { users } from "~/lib/db/schema";
+import { sessions, users } from "~/lib/db/schema";
+import { roleForNewAccount } from "~/lib/auth/signup-role";
 import { generateUid } from "~/lib/v1/generate-uid";
 
 export type { AuthUser } from "~/lib/auth/session-types";
@@ -66,9 +67,13 @@ export async function signUp(
   }
 
   const userCount = await database.select({ id: users.id }).from(users).limit(1);
-  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-  const role =
-    !userCount[0] || (adminEmail && email === adminEmail) ? "admin" : "user";
+  const role = roleForNewAccount({
+    existingAccounts: userCount[0] ? 1 : 0,
+    email,
+    adminEmail: process.env.ADMIN_EMAIL,
+    nodeEnv: process.env.NODE_ENV,
+    adminBootstrap: process.env.ADMIN_BOOTSTRAP,
+  });
 
   const now = new Date().toISOString();
   const userId = randomUUID();
@@ -206,6 +211,9 @@ export async function changePassword(
       updatedAt: new Date().toISOString(),
     })
     .where(eq(users.id, user.id));
+
+  await database.delete(sessions).where(eq(sessions.userId, user.id));
+  await createSession(user.id);
 
   return { ok: true, user };
 }

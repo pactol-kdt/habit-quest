@@ -17,6 +17,32 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.18.1",
+    date: "December 11, 2026",
+    title: "Shared limits and safer habit edits",
+    changes: [
+      "Sign-in and password reset limits are stored in the database, so they hold if the app restarts or more than one server is running.",
+      "A habit edit applies only to a habit on your own account.",
+      "Changing a schedule twice in one day keeps the earlier days on the schedule they already had.",
+      "Archiving or pausing a habit the same day you finished it keeps that finish.",
+      "Pause, archive, and resume show on the list as soon as they save.",
+      "Resuming a habit the same day you paused it puts it back on Today.",
+    ],
+  },
+  {
+    version: "0.18.0",
+    date: "December 10, 2026",
+    title: "Pause, archive, and the same challenge bonus",
+    changes: [
+      "You can pause a habit until a date, or until you resume it. It leaves Today and reminders, and the history stays.",
+      "You can archive a habit and bring it back from Archived. Past finishes, coins, and Kip stay.",
+      "Streak freezes are in the Shop, with how many you hold and the last day one protected.",
+      "A repeat weekly challenge pays 6 coins, and a repeat monthly challenge pays 15. Claiming it and letting the period end pay the same.",
+      "Changing a schedule applies from today. Earlier days keep the schedule they had.",
+      "Sign-in and password reset slow down after too many tries.",
+    ],
+  },
+  {
     version: "0.17.0",
     date: "October 2, 2026",
     title: "Small steps count",

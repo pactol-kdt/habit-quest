@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useDialogA11y } from "~/hooks/use-dialog-a11y";
 import { cn } from "~/lib/ui/cn";
 import { useClaimableRewards } from "~/hooks/use-claimable-rewards";
@@ -63,11 +63,12 @@ export function MobileBottomNav() {
   const claimables = useClaimableRewards();
   const incomingFriendRequests = useIncomingFriendRequestCount();
   const [youOpen, setYouOpen] = useState(false);
+  const [sheetPath, setSheetPath] = useState(pathname);
   const changelogUnseen = useChangelogUnseen();
-
-  useEffect(() => {
+  if (pathname !== sheetPath) {
+    setSheetPath(pathname);
     setYouOpen(false);
-  }, [pathname]);
+  }
 
   const sheetLinks: Array<{ href: string; label: string; hint: string }> = [
     ...youLinks.map((item) =>

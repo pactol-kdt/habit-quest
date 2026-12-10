@@ -11,6 +11,7 @@ import {
   buildFriendRequestCopy,
   buildNudgeCopy,
   buildStreakCopy,
+  canViewProfile,
   formatUid,
   isFriendStreakMilestone,
   normalizeUid,
@@ -31,6 +32,14 @@ describe("UID", () => {
     assert.equal(uid.length, 8);
     assert.equal(normalizeUid(uid), uid);
     assert.equal(formatUid(uid), `${uid.slice(0, 4)}-${uid.slice(4)}`);
+  });
+});
+
+describe("friend profile access", () => {
+  it("denies a profile when either person blocked the other", () => {
+    assert.equal(canViewProfile("blocked"), false);
+    assert.equal(canViewProfile("accepted"), true);
+    assert.equal(canViewProfile(null), true);
   });
 });
 

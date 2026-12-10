@@ -32,6 +32,7 @@ import {
   buildCheerCopy,
   buildFinishCopy,
   buildFriendRequestCopy,
+  canViewProfile,
   buildNudgeCopy,
   buildPetCopy,
   buildStreakCopy,
@@ -681,33 +682,41 @@ export async function lookupFriendAction(rawQuery: string) {
   }
 
   const others = rows.filter((row) => row.id !== user.id);
-  if (!others.length) {
+  const ids = others.map((row) => row.id);
+  const friendshipsRows = ids.length
+    ? await database
+        .select({
+          userLowId: friendships.userLowId,
+          userHighId: friendships.userHighId,
+          status: friendships.status,
+          requestedBy: friendships.requestedBy,
+        })
+        .from(friendships)
+        .where(
+          or(
+            and(eq(friendships.userLowId, user.id), inArray(friendships.userHighId, ids)),
+            and(eq(friendships.userHighId, user.id), inArray(friendships.userLowId, ids)),
+          ),
+        )
+    : [];
+  const blockedIds = new Set(
+    friendshipsRows
+      .filter((row) => row.status === "blocked")
+      .map((row) => otherUserId(row, user.id)),
+  );
+  const visible = others.filter((row) => !blockedIds.has(row.id));
+  if (!visible.length) {
     if (rows.some((row) => row.id === user.id)) {
       return { ok: false as const, error: uid && rows.length === 1 ? "That is your UID." : "That is your name." };
     }
     return { ok: false as const, error: uid ? "No adventurer with that UID." : "No adventurer with that name." };
   }
 
-  const ids = others.map((row) => row.id);
-  const friendshipsRows = await database
-    .select({
-      userLowId: friendships.userLowId,
-      userHighId: friendships.userHighId,
-      status: friendships.status,
-      requestedBy: friendships.requestedBy,
-    })
-    .from(friendships)
-    .where(
-      or(
-        and(eq(friendships.userLowId, user.id), inArray(friendships.userHighId, ids)),
-        and(eq(friendships.userHighId, user.id), inArray(friendships.userLowId, ids)),
-      ),
-    );
   const relationByUser = new Map(
     friendshipsRows.map((row) => [otherUserId(row, user.id), friendLookupRelation(row, user.id)]),
   );
 
-  const previews: FriendLookupPreview[] = others.slice(0, NAME_LOOKUP_LIMIT).map((row) => ({
+  const previews: FriendLookupPreview[] = visible.slice(0, NAME_LOOKUP_LIMIT).map((row) => ({
     userId: row.id,
     displayName: resolveDisplayName(row.accountName, row.settingsName),
     uid: formatUid(row.uid),
@@ -1310,7 +1319,7 @@ export async function cheerFriendAction(friendUserId: string) {
     .limit(1);
 
   if (!row || row.status !== "accepted") {
-    if (row?.status === "blocked" && row.blockedBy !== user.id) {
+    if (row?.status === "blocked") {
       return { ok: false as const, error: "You can't reach this adventurer." };
     }
     return { ok: false as const, error: "Friend not found." };
@@ -1841,7 +1850,7 @@ export async function getFriendProfileAction(friendUserId: string) {
     .from(friendships)
     .where(and(eq(friendships.userLowId, pair.low), eq(friendships.userHighId, pair.high)))
     .limit(1);
-  if (friendship?.status === "blocked" && friendship.blockedBy !== user.id) {
+  if (!canViewProfile(friendship?.status)) {
     return { ok: false as const, error: "You can't reach this adventurer." };
   }
 

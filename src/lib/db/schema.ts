@@ -76,6 +76,29 @@ export const habits = pgTable("habits", {
   identityWhy: text("identity_why").notNull().default(""),
   desiredFeeling: text("desired_feeling").notNull().default(""),
   tinyVersion: text("tiny_version").notNull().default(""),
+  archivedAt: varchar("archived_at", { length: 40 }),
+  pausedAt: varchar("paused_at", { length: 40 }),
+  pauseUntil: varchar("pause_until", { length: 10 }),
+  pauseIntervals: jsonb("pause_intervals")
+    .$type<Array<{ id: string; startedOn: string; endedOn: string | null }>>()
+    .notNull()
+    .default([]),
+  archiveIntervals: jsonb("archive_intervals")
+    .$type<Array<{ id: string; startedOn: string; endedOn: string | null }>>()
+    .notNull()
+    .default([]),
+  schedulePeriods: jsonb("schedule_periods")
+    .$type<
+      Array<{
+        id: string;
+        effectiveFrom: string;
+        recurrence: "daily" | "weekly" | "custom";
+        customDays: number[];
+        certainty: "recorded";
+      }>
+    >()
+    .notNull()
+    .default([]),
   createdAt: varchar("created_at", { length: 40 }).notNull(),
   updatedAt: varchar("updated_at", { length: 40 }).notNull(),
 });

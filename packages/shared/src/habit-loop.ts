@@ -1,3 +1,8 @@
+import {
+  normalizeArchiveIntervals,
+  normalizePauseIntervals,
+  normalizeSchedulePeriods,
+} from "./habit-lifecycle";
 import type { Habit, HabitFormValues } from "./types";
 
 export const EMPTY_HABIT_LOOP_FIELDS = {
@@ -71,6 +76,15 @@ export function normalizeHabitRecord(habit: Partial<Habit> & Pick<Habit, "id" | 
     tinyVersion: typeof habit.tinyVersion === "string" ? habit.tinyVersion.trim() : "",
     createdAt: typeof habit.createdAt === "string" ? habit.createdAt : new Date().toISOString(),
     updatedAt: typeof habit.updatedAt === "string" ? habit.updatedAt : new Date().toISOString(),
+    archivedAt: typeof habit.archivedAt === "string" ? habit.archivedAt : null,
+    pausedAt: typeof habit.pausedAt === "string" ? habit.pausedAt : null,
+    pauseUntil:
+      typeof habit.pauseUntil === "string" && /^\d{4}-\d{2}-\d{2}$/.test(habit.pauseUntil)
+        ? habit.pauseUntil
+        : null,
+    pauseIntervals: normalizePauseIntervals(habit.pauseIntervals),
+    archiveIntervals: normalizeArchiveIntervals(habit.archiveIntervals),
+    schedulePeriods: normalizeSchedulePeriods(habit.schedulePeriods),
   };
 }
 

@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+## 0.18.1 - Shared limits
+
+### Fixed
+- Sign-in, sign-up, and password reset limits are stored in `auth_rate_buckets`, so they are shared across processes. The window is fixed, not per server memory.
+- Updating a habit now requires a row owned by that account. A mismatched id does not report success.
+- Pause, archive, and resume update the open list when they save. The list was keeping the previous habit until the next reload.
+- Resuming a habit on the same day it was paused closes that pause, so the habit is due again today.
+- Lint is clean, and `npm run typecheck` runs `tsc --noEmit`.
+
+### Verified
+- A v0.17-shaped habits table gains the lifecycle columns without changing the existing row or the live user, habit, and completion counts.
+- Two concurrent freeze purchases and two concurrent challenge claims each succeed once.
+- A second schedule edit on the same day replaces that day's period and leaves earlier periods in place.
+- A finish recorded before a same-day archive still settles. A same-day pause does not create a finish or a perfect-day reward.
+- A newer guest draft keeps pause intervals, archive intervals, and schedule periods when it merges onto an empty cloud account.
+
+## 0.18.0 - Foundation
+
+### Added
+- Pause a habit until a chosen date, or until you resume it, from Habits. It leaves Today and reminders while paused. The chosen date is the day it starts again. Pause intervals are stored on the habit.
+- Archive a habit from Habits. It leaves Today, future reminders, and the active list, and it can be restored from the Archived filter. Completions, coins, level progress, and pet progress stay.
+- Schedule periods record a recurrence from the day it changes. Days before the first recorded period stay unknown. New habits record their schedule from the day they are created.
+- Shop shows owned streak freezes, the cap of 2, the 40 coin price, and the last protected day.
+- In-memory limits on sign-in, sign-up, and password reset. A cross-site browser mutation to `/api` is rejected. Production does not promote the first signup to admin unless `ADMIN_EMAIL` matches or `ADMIN_BOOTSTRAP=true`.
+
+### Changed
+- Repeat challenge bonuses are 6 coins weekly and 15 coins monthly for both a manual claim and an automatic period rollover. Coins already in a wallet are left as they are.
+- A rolled challenge period stays claimed, so opening the app again does not pay that period twice.
+- Database TLS certificates are verified when SSL is used. `DATABASE_SSL_NO_VERIFY=true` opts out.
+- Cron reminders accept only `Authorization: Bearer`. Password reset links are not written to the log. A failed reset email deletes the unused token. Resetting or changing a password ends existing sessions.
+- A block hides friend profiles, cheers, and lookup results in both directions.
+
+### Database
+- Schema revision 14 adds `habits.archived_at`, `paused_at`, `pause_until`, `pause_intervals`, `archive_intervals`, and `schedule_periods`. Existing rows get empty interval lists. Historical completions are not rewritten.
+
 ## 0.17.0 - Tiny Clears and First Habits
 
 ### Added

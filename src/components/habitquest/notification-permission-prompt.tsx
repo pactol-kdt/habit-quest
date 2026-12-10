@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { ReminderScheduleList } from "~/components/habitquest/reminder-schedule-list";
 import { useDialogA11y } from "~/hooks/use-dialog-a11y";
+import { useIsClient, useSessionFlag, writeSessionFlag } from "~/hooks/use-is-client";
 import { getReminderPermission } from "~/lib/habitquest/reminders";
 import { enableHabitQuestReminders } from "~/lib/push/enable-reminders";
 import { buildReminderBuzzLines, REMINDER_NUDGE_TIMING } from "~/lib/push/timezone";
@@ -11,20 +12,8 @@ import { useHabitQuestStore } from "~/store/habitquest-store";
 
 const DISMISS_KEY = "habitquest::notification-prompt-dismissed";
 
-function wasDismissed() {
-  try {
-    return window.sessionStorage.getItem(DISMISS_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
 function markDismissed() {
-  try {
-    window.sessionStorage.setItem(DISMISS_KEY, "1");
-  } catch {
-    // Ignore.
-  }
+  writeSessionFlag(DISMISS_KEY);
 }
 
 export function NotificationPermissionPrompt() {
@@ -33,36 +22,32 @@ export function NotificationPermissionPrompt() {
   const remindersEnabled = useHabitQuestStore((state) => state.settings.remindersEnabled);
   const completions = useHabitQuestStore((state) => state.completions);
   const habits = useHabitQuestStore((state) => state.habits);
-  const [open, setOpen] = useState(false);
+  const client = useIsClient();
+  const dismissed = useSessionFlag(DISMISS_KEY);
+  const [closed, setClosed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const hasBuzzTimes = buildReminderBuzzLines(habits).length > 0;
-  const hasCleared = completions.length > 0;
+  const permission = client ? getReminderPermission() : "denied";
+  const open =
+    client &&
+    hydrated &&
+    Boolean(authUser) &&
+    permission === "default" &&
+    !remindersEnabled &&
+    !dismissed &&
+    !closed &&
+    completions.length > 0;
 
   useDialogA11y(
     panelRef,
     () => {
       markDismissed();
-      setOpen(false);
+      setClosed(true);
     },
     open,
   );
-
-  useEffect(() => {
-    if (!hydrated || !authUser) {
-      setOpen(false);
-      return;
-    }
-
-    const permission = getReminderPermission();
-    if (permission !== "default" || remindersEnabled || wasDismissed() || !hasCleared) {
-      setOpen(false);
-      return;
-    }
-
-    setOpen(true);
-  }, [authUser, hasCleared, hydrated, remindersEnabled]);
 
   if (!open) {
     return null;
@@ -76,7 +61,7 @@ export function NotificationPermissionPrompt() {
       setNote(result.message);
       if (result.permission === "granted" || result.permission === "denied") {
         markDismissed();
-        window.setTimeout(() => setOpen(false), 1600);
+        window.setTimeout(() => setClosed(true), 1600);
       }
     } finally {
       setBusy(false);
@@ -85,7 +70,7 @@ export function NotificationPermissionPrompt() {
 
   function handleLater() {
     markDismissed();
-    setOpen(false);
+    setClosed(true);
   }
 
   return (

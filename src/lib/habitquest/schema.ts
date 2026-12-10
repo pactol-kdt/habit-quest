@@ -36,6 +36,12 @@ create table if not exists habits (
   identity_why text not null default '',
   desired_feeling text not null default '',
   tiny_version text not null default '',
+  archived_at varchar(40),
+  paused_at varchar(40),
+  pause_until varchar(10),
+  pause_intervals jsonb not null default '[]',
+  archive_intervals jsonb not null default '[]',
+  schedule_periods jsonb not null default '[]',
   created_at timestamptz not null,
   updated_at timestamptz not null
 );
@@ -61,6 +67,12 @@ create table if not exists exp_history (
   amount integer not null,
   source text not null,
   label text not null
+);
+
+create table if not exists auth_rate_buckets (
+  bucket_key varchar(240) primary key,
+  window_started_at bigint not null,
+  hits integer not null
 );
 
 create table if not exists wallets (

@@ -1,3 +1,4 @@
+import { describeChallengePayout } from "./challenge-payout";
 import {
   MAX_STREAK_FREEZES,
   SEASON_PASS_MAX_LEVEL,
@@ -131,21 +132,21 @@ export function applyClaimChallengeReward(
 
   const floatingRewards: FloatingReward[] = [];
   const celebrations: CelebrationEvent[] = [];
-  if (challenge.reward.coins > 0) {
-    grantCoins(next, challenge.reward.coins);
-    floatingRewards.push(createFloating("coins", challenge.reward.coins, challenge.title));
+  const payout = describeChallengePayout(before.shopItems, challenge);
+  if (payout.coins > 0) {
+    grantCoins(next, payout.coins);
+    floatingRewards.push(createFloating("coins", payout.coins, challenge.title));
   }
-  if (challenge.reward.exp > 0) {
-    grantExp(next, challenge.reward.exp, "challenge", challenge.title);
-    floatingRewards.push(createFloating("exp", challenge.reward.exp, challenge.title));
+  if (payout.exp > 0) {
+    grantExp(next, payout.exp, "challenge", challenge.title);
+    floatingRewards.push(createFloating("exp", payout.exp, challenge.title));
   }
-  if (challenge.reward.titleItemId) {
-    const titleId = challenge.reward.titleItemId;
-    const alreadyOwned = before.shopItems.some((item) => item.id === titleId && item.owned);
+  if (payout.titleItemId) {
+    const titleId = payout.titleItemId;
     next.shopItems = next.shopItems.map((item) =>
       item.id === titleId ? { ...item, owned: true } : item,
     );
-    if (!alreadyOwned) {
+    if (!payout.titleAlreadyOwned) {
       celebrations.push(
         createCelebration(
           "unlock",
@@ -153,10 +154,9 @@ export function applyClaimChallengeReward(
           next.shopItems.find((item) => item.id === titleId)?.name ?? "",
         ),
       );
-    } else {
-      const repeatBonus = challenge.period === "monthly" ? 15 : 6;
-      grantCoins(next, repeatBonus);
-      floatingRewards.push(createFloating("coins", repeatBonus, `${challenge.title} repeat`));
+    } else if (payout.repeatBonusCoins > 0) {
+      grantCoins(next, payout.repeatBonusCoins);
+      floatingRewards.push(createFloating("coins", payout.repeatBonusCoins, `${challenge.title} repeat`));
     }
   }
 

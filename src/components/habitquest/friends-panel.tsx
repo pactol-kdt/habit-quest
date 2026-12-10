@@ -10,6 +10,7 @@ import { StreakFlame } from "~/components/habitquest/streak-flame";
 import { getBuiltinCatalog } from "~/lib/habitquest/catalog";
 import { getStreakFireTier } from "~/lib/habitquest/streak-fire-tier";
 import { useDialogA11y } from "~/hooks/use-dialog-a11y";
+import { useIsClient } from "~/hooks/use-is-client";
 import { cn } from "~/lib/ui/cn";
 import { formatActivityAge } from "~/lib/v1/friend-rules";
 import type {
@@ -113,42 +114,53 @@ export function FriendsPanel() {
     }
   }
 
-  function load() {
+  useEffect(() => {
     const userId = authUser?.id;
     if (!userId) {
       return;
     }
-    const cached = peekFriendsSnapshot(userId);
-    if (cached?.result.ok) {
-      paint(cached.result);
-      setLoading(false);
-    } else {
-      setLoading(true);
-    }
-    void loadFriendsSnapshot(userId, { revalidate: true }).then((result) => {
-      setLoading(false);
-      if (!result.ok) {
-        if (!cached) {
-          setError(result.error);
-        }
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) {
         return;
       }
-      apply(result);
-    });
-  }
-
-  useEffect(() => {
-    if (!authUser?.id) {
-      return;
-    }
-    load();
-    function onVisible() {
-      if (document.visibilityState === "visible") {
-        load();
+      const cached = peekFriendsSnapshot(userId);
+      if (cached?.result.ok) {
+        paint(cached.result);
+        setLoading(false);
+      } else {
+        setLoading(true);
       }
-    }
+      void loadFriendsSnapshot(userId, { revalidate: true }).then((result) => {
+        if (cancelled) {
+          return;
+        }
+        setLoading(false);
+        if (!result.ok) {
+          if (!cached) {
+            setError(result.error);
+          }
+          return;
+        }
+        apply(result);
+      });
+    });
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || !userId) {
+        return;
+      }
+      void loadFriendsSnapshot(userId, { revalidate: true }).then((result) => {
+        if (cancelled || !result.ok) {
+          return;
+        }
+        apply(result);
+      });
+    };
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+    };
     // Reload when the signed-in account changes, not on every store update.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authUser?.id]);
@@ -793,10 +805,7 @@ function ActivityDialog({
   onClose: () => void;
   onCheer: (userId: string) => void;
 }) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useIsClient();
   if (!mounted || !open) {
     return null;
   }

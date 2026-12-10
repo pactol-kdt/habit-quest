@@ -52,6 +52,46 @@ export interface Habit {
   tinyVersion: string;
   createdAt: string;
   updatedAt: string;
+  /** Set while the habit is archived. Historical completions stay. */
+  archivedAt?: string | null;
+  /** Set while the habit is paused. */
+  pausedAt?: string | null;
+  /**
+   * Calendar date the habit becomes due again.
+   * Null with `pausedAt` means paused until a manual resume.
+   */
+  pauseUntil?: string | null;
+  pauseIntervals?: HabitPauseInterval[];
+  archiveIntervals?: HabitArchiveInterval[];
+  /**
+   * Recorded schedule changes. Dates before the first period are unknown:
+   * they are not rewritten to match the current recurrence.
+   */
+  schedulePeriods?: HabitSchedulePeriod[];
+}
+
+export interface HabitPauseInterval {
+  id: string;
+  /** Inclusive calendar date. */
+  startedOn: string;
+  /** Exclusive resume date. Null while an indefinite pause is open. */
+  endedOn: string | null;
+}
+
+export interface HabitArchiveInterval {
+  id: string;
+  startedOn: string;
+  /** Exclusive restore date. Null while archived. */
+  endedOn: string | null;
+}
+
+export interface HabitSchedulePeriod {
+  id: string;
+  /** Inclusive first date this recurrence is known to apply. */
+  effectiveFrom: string;
+  recurrence: HabitRecurrence;
+  customDays: number[];
+  certainty: "recorded";
 }
 
 export interface HabitCompletion {

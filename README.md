@@ -25,12 +25,12 @@ Open `http://localhost:3000`.
 Variables:
 
 - `AUTH_SECRET` — session signing secret (required in production, 32+ chars recommended)
-- `DATABASE_URL` — PostgreSQL URL (local default: `postgresql://postgres@127.0.0.1:5432/habitquest`)
+- `DATABASE_URL` — PostgreSQL URL (local default: `postgresql://postgres@127.0.0.1:5432/habitquest`). TLS certificates are verified when the URL uses SSL. Set `DATABASE_SSL_NO_VERIFY=true` only for a local proxy with a private certificate.
 - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` — Web Push keys (`npx web-push generate-vapid-keys --json`)
-- `CRON_SECRET` — protects `/api/cron/reminders` (required in production; Vercel Cron sends it as Bearer)
-- `ADMIN_EMAIL` — optional; that email becomes admin on signup (first account is always admin)
+- `CRON_SECRET` — protects `/api/cron/reminders` (required in production). Send `Authorization: Bearer <secret>`. A query-string secret is ignored.
+- `ADMIN_EMAIL` — that email becomes admin on signup. In production the first account stays a normal user unless this matches or `ADMIN_BOOTSTRAP=true`. Local development still makes the first account an admin.
 - `APP_URL` — public origin for password-reset links (defaults to the request origin)
-- `RESEND_API_KEY` / `EMAIL_FROM` — optional Resend mailer for password reset (feature is enabled). Without a key, the reset URL is logged in the server console. Resend’s test sender (`onboarding@resend.dev`) can only deliver to the Resend account email until a domain is verified.
+- `RESEND_API_KEY` / `EMAIL_FROM` — Resend mailer for password reset. Without a key, no reset link is emailed and the link is not written to the server log. Resend’s test sender (`onboarding@resend.dev`) can only deliver to the Resend account email until a domain is verified.
 
 Production setup:
 
@@ -80,7 +80,7 @@ Runs focused Node test-runner checks (via `tsx`) for recurrence, challenges, com
 ## Auth & sync
 
 1. HabitQuest can be used as a guest on this device, or behind email/password auth. Guest progress gathers into a new account on sign-up.
-2. Users have roles: `user` (default) or `admin` (first signup, or `ADMIN_EMAIL`).
+2. Users have roles: `user` (default) or `admin` (`ADMIN_EMAIL`, local first signup, or `ADMIN_BOOTSTRAP=true`).
 3. Catalogs (shop, achievements, challenges, quests, unlocks, season rewards) live in PostgreSQL `catalog_*` tables and are editable at `/admin`.
 4. Player progress stays in normalized per-user tables; catalogs merge in on load.
 5. Sign out flushes cloud sync and returns you to the auth gate.
@@ -148,6 +148,10 @@ src/
 - Level requirement: `level * 100`
 - Weekly habits are weekday-based (chosen weekday), not “every 7 days from creation”
 - `streak-days` challenges measure consecutive completion days inside the challenge window
+- Repeat challenge bonus when the exclusive title is already owned: weekly 6 coins, monthly 15 coins, for both a manual claim and an automatic rollover
+- Auth rate limits live in `auth_rate_buckets` and are shared by every app process. `npm run typecheck` runs the TypeScript checker without emitting files.
+- Pausing or archiving a habit removes it from Today and reminders. It does not grant finishes, and it does not protect the calendar streak
+- A schedule change is recorded from that day forward. Days with no recorded schedule stay unknown and are not counted as missed
 
 ## What's new
 

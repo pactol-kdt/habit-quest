@@ -60,6 +60,16 @@ export const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100];
 export const STREAK_FREEZE_MILESTONES = [7, 14, 30];
 export const MAX_STREAK_FREEZES = 2;
 export const STREAK_FREEZE_COST = 40;
+/**
+ * Coins paid when a repeat challenge's exclusive title is already owned.
+ * Manual claim and period rollover both use these amounts.
+ * Weekly 6 / monthly 15 match the in-period claim. The old rollover path
+ * paid 10 / 25, which rewarded waiting. Already-earned coins are not rewritten.
+ */
+export const REPEAT_CHALLENGE_BONUS_COINS = {
+  weekly: 6,
+  monthly: 15,
+} as const;
 export const COMEBACK_MIN_GAP_DAYS = 3;
 export const COMEBACK_COINS = 6;
 export const COMEBACK_EXP = 40;

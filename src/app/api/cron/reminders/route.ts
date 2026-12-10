@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cronRequestAuthorized } from "~/lib/auth/cron-auth";
 import { ensureDatabase } from "~/lib/db";
 import { dispatchDuePushReminders } from "~/lib/push/reminders-dispatch";
 import { isWebPushConfigured } from "~/lib/push/web-push";
@@ -7,18 +8,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function isAuthorized(request: Request) {
-  const secret = process.env.CRON_SECRET?.trim();
-  if (!secret) {
-    return process.env.NODE_ENV !== "production";
-  }
-
-  const header = request.headers.get("authorization");
-  if (header === `Bearer ${secret}`) {
-    return true;
-  }
-
-  const url = new URL(request.url);
-  return url.searchParams.get("secret") === secret;
+  return cronRequestAuthorized({
+    authorization: request.headers.get("authorization"),
+    secret: process.env.CRON_SECRET,
+    nodeEnv: process.env.NODE_ENV,
+  });
 }
 
 async function handle(request: Request) {

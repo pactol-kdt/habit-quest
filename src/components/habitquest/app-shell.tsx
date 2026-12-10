@@ -1,6 +1,7 @@
 "use client";
 
 import { AuthGate } from "~/components/habitquest/auth-gate";
+import { BrandMark } from "~/components/habitquest/brand-mark";
 import { CelebrationOverlay } from "~/components/habitquest/celebration-overlay";
 import { OnboardingModal } from "~/components/habitquest/onboarding-modal";
 import { FloatingRewardLayer } from "~/components/habitquest/floating-reward-layer";
@@ -32,9 +33,9 @@ function BootLoader({ message = "Gathering your path…" }: { message?: string }
     <div className="relative flex min-h-screen items-center justify-center px-4">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.16),_transparent_45%),radial-gradient(circle_at_bottom,_rgba(251,191,36,0.1),_transparent_40%)]" />
       <div className="glass-panel relative z-10 flex w-full max-w-md flex-col items-center gap-5 rounded-[2rem] px-8 py-12 text-center">
-        <img
-          src="/brand/habitquest-logo.png"
+        <BrandMark
           alt="HabitQuest"
+          priority
           className="h-20 w-20 rounded-2xl border border-white/10 object-cover shadow-[0_0_40px_rgba(56,217,255,0.12)]"
         />
         <h1 className="section-title text-3xl text-white sm:text-4xl">Habit Quest</h1>

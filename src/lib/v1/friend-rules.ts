@@ -103,6 +103,11 @@ export type FriendRequestCard = {
   direction: "incoming" | "outgoing";
 };
 
+/** A block hides the profile from both people. Habit names are never on a profile. */
+export function canViewProfile(status: string | null | undefined) {
+  return status !== "blocked";
+}
+
 export function normalizeUid(input: string) {
   const compact = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
   return UID_PATTERN.test(compact) ? compact : null;

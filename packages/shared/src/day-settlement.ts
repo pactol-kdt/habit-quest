@@ -325,7 +325,7 @@ function applyCalendarDaySettlement(
   celebrations: CelebrationEvent[];
   floatingRewards: FloatingReward[];
 } {
-  let data = input;
+  const data = input;
   const celebrations: CelebrationEvent[] = [];
   const floatingRewards: FloatingReward[] = [];
   const dayCompletions = data.completions.filter((completion) => completion.date === dateKey);

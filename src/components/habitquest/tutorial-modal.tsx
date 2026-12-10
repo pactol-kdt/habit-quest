@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import { BrandMark } from "~/components/habitquest/brand-mark";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { TUTORIAL_LESSONS } from "~/lib/habitquest/copy";
@@ -282,11 +283,7 @@ function NameStep({
 }) {
   return (
     <div className="text-center">
-      <img
-        src="/brand/habitquest-logo.png"
-        alt=""
-        className="mx-auto h-16 w-16 rounded-2xl border border-white/10 object-cover"
-      />
+      <BrandMark className="mx-auto h-16 w-16 rounded-2xl border border-white/10 object-cover" />
       <h1 className="section-title mt-6 text-3xl text-white sm:text-4xl">Welcome to HabitQuest</h1>
       <p className="mt-3 text-sm leading-6 text-[var(--color-text-muted)]">
         Stack a habit onto something you already do, clear it each day, and keep the streak.

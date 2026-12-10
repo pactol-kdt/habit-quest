@@ -429,6 +429,8 @@ export async function buyStreakFreezeAction(): Promise<ClaimActionResult> {
     const saved = await persistEconomyClaim(database, user.id, {
       ...economyFromMutation(mutation.data, mutation),
       streakFreezes: mutation.data.rewardSystems.streakFreezes,
+      expectedStreakFreezes: existing.data.rewardSystems.streakFreezes,
+      expectedCoins: existing.data.wallet.totalCoins,
     });
 
     return {

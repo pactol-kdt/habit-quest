@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
+import { BrandMark } from "~/components/habitquest/brand-mark";
 import { AvatarWithFrame } from "~/components/habitquest/cosmetic-art";
 import { GlassCard } from "~/components/habitquest/glass-card";
 import { CoinIcon } from "~/components/habitquest/icons/coin-icon";
@@ -189,9 +190,11 @@ export function Navigation() {
     item.href === "/changelog" && changelogUnseen ? { ...item, note: "New" } : item,
   );
 
-  useEffect(() => {
+  const [menuPath, setMenuPath] = useState(pathname);
+  if (pathname !== menuPath) {
+    setMenuPath(pathname);
     setOpenMenu(null);
-  }, [pathname]);
+  }
 
   return (
     <header className="sticky top-0 z-40 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-3 md:px-6 md:pt-4">
@@ -203,11 +206,7 @@ export function Navigation() {
               prefetch={false}
               className="flex shrink-0 items-center gap-2 text-white sm:gap-2.5"
             >
-              <img
-                src="/brand/habitquest-logo.png"
-                alt=""
-                className="h-8 w-8 rounded-lg border border-white/10 object-cover sm:h-9 sm:w-9 md:h-10 md:w-10"
-              />
+              <BrandMark className="h-8 w-8 rounded-lg border border-white/10 object-cover sm:h-9 sm:w-9 md:h-10 md:w-10" />
               <span className="section-title sr-only text-lg xl:not-sr-only xl:inline xl:text-2xl">
                 HabitQuest
               </span>

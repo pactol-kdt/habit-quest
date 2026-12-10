@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { SETTLEMENT_LOCK_HINT } from "~/lib/habitquest/constants";
 import { getTodayDateKey } from "~/lib/habitquest/utils";
+import { useIsClient, useSessionFlag, writeSessionFlag } from "~/hooks/use-is-client";
 import { useHabitQuestStore } from "~/store/habitquest-store";
 
 const TIP_KEY = "habitquest:lockin-tip-dismissed";
@@ -10,25 +10,11 @@ const TIP_KEY = "habitquest:lockin-tip-dismissed";
 export function LockInTipBanner() {
   const hydrated = useHabitQuestStore((state) => state.hydrated);
   const completions = useHabitQuestStore((state) => state.completions);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    if (!hydrated) {
-      return;
-    }
-    try {
-      if (sessionStorage.getItem(TIP_KEY) === "1") {
-        setVisible(false);
-        return;
-      }
-    } catch {
-      // ignore
-    }
-
-    const today = getTodayDateKey();
-    const hasTodayClear = completions.some((entry) => entry.date === today);
-    setVisible(hasTodayClear);
-  }, [completions, hydrated]);
+  const client = useIsClient();
+  const dismissed = useSessionFlag(TIP_KEY);
+  const today = getTodayDateKey();
+  const hasTodayClear = completions.some((entry) => entry.date === today);
+  const visible = client && hydrated && !dismissed && hasTodayClear;
 
   if (!visible) {
     return null;
@@ -48,12 +34,7 @@ export function LockInTipBanner() {
         <button
           type="button"
           onClick={() => {
-            try {
-              sessionStorage.setItem(TIP_KEY, "1");
-            } catch {
-              // ignore
-            }
-            setVisible(false);
+            writeSessionFlag(TIP_KEY);
           }}
           className="min-h-10 shrink-0 rounded-full border border-cyan-200/20 px-4 py-2 text-sm text-cyan-100 hover:bg-cyan-300/10"
         >

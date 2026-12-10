@@ -1,3 +1,4 @@
+import { passwordResetSubmitSharedRateLimited } from "~/lib/auth/rate-limit-db";
 import {
   PASSWORD_RESET_DISABLED_MESSAGE,
   PASSWORD_RESET_ENABLED,
@@ -31,6 +32,9 @@ export async function POST(request: Request) {
   const password = typeof body.data.password === "string" ? body.data.password : "";
   if (!token) {
     return jsonError("token and password are required.", 400);
+  }
+  if (await passwordResetSubmitSharedRateLimited(request)) {
+    return jsonError("Too many attempts. Try again later.", 429);
   }
 
   const result = await resetPasswordWithToken(token, password);

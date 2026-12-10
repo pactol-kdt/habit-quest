@@ -3,6 +3,7 @@ import "server-only";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "~/lib/db/schema";
+import { AUTH_RATE_BUCKETS_SQL } from "~/lib/auth/shared-rate-limit";
 import { generateUid } from "~/lib/v1/generate-uid";
 
 const DEFAULT_DATABASE_URL = "postgresql://postgres@127.0.0.1:5432/habitquest";
@@ -37,7 +38,7 @@ function needsSsl(connectionString: string) {
   }
 }
 
-const SCHEMA_REVISION = 13;
+const SCHEMA_REVISION = 15;
 
 type GlobalDb = {
   habitquestPgPool?: Pool;
@@ -55,7 +56,9 @@ function getPool() {
       max: 10,
       idleTimeoutMillis: 60_000,
       connectionTimeoutMillis: 15_000,
-      ssl: needsSsl(connectionString) ? { rejectUnauthorized: false } : undefined,
+      ssl: needsSsl(connectionString)
+        ? { rejectUnauthorized: process.env.DATABASE_SSL_NO_VERIFY !== "true" }
+        : undefined,
     });
   }
   return globalForDb.habitquestPgPool;
@@ -85,6 +88,7 @@ const DDL = [
     expires_at VARCHAR(40) NOT NULL,
     created_at VARCHAR(40) NOT NULL
   )`,
+  AUTH_RATE_BUCKETS_SQL,
   `CREATE TABLE IF NOT EXISTS password_reset_tokens (
     id VARCHAR(36) PRIMARY KEY NOT NULL,
     user_id VARCHAR(36) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -119,6 +123,12 @@ const DDL = [
     identity_why TEXT NOT NULL DEFAULT '',
     desired_feeling TEXT NOT NULL DEFAULT '',
     tiny_version TEXT NOT NULL DEFAULT '',
+    archived_at VARCHAR(40),
+    paused_at VARCHAR(40),
+    pause_until VARCHAR(10),
+    pause_intervals JSONB NOT NULL DEFAULT '[]',
+    archive_intervals JSONB NOT NULL DEFAULT '[]',
+    schedule_periods JSONB NOT NULL DEFAULT '[]',
     created_at VARCHAR(40) NOT NULL,
     updated_at VARCHAR(40) NOT NULL
   )`,
@@ -561,6 +571,20 @@ async function runMigrations(database: ReturnType<typeof createDrizzle>) {
       await client.query(`ALTER TABLE habit_completions ADD COLUMN reflection VARCHAR(16)`);
     }
 
+    const habitLifecycleColumns: Array<[string, string]> = [
+      ["archived_at", "VARCHAR(40)"],
+      ["paused_at", "VARCHAR(40)"],
+      ["pause_until", "VARCHAR(10)"],
+      ["pause_intervals", "JSONB NOT NULL DEFAULT '[]'"],
+      ["archive_intervals", "JSONB NOT NULL DEFAULT '[]'"],
+      ["schedule_periods", "JSONB NOT NULL DEFAULT '[]'"],
+    ];
+    for (const [column, definition] of habitLifecycleColumns) {
+      if (!(await columnExists(client, "habits", column))) {
+        await client.query(`ALTER TABLE habits ADD COLUMN ${column} ${definition}`);
+      }
+    }
+
     // Deduplicate then enforce one clear per habit per day.
     try {
       await client.query(`
@@ -583,12 +607,23 @@ async function runMigrations(database: ReturnType<typeof createDrizzle>) {
     } catch {
       // Index already exists via table UNIQUE constraint.
     }
+
+    await client.query(AUTH_RATE_BUCKETS_SQL);
   } finally {
     client.release();
   }
 
   const { ensureCatalogSeeded } = await import("~/lib/db/catalog-repository");
   await ensureCatalogSeeded(database);
+}
+
+export async function withPgClient<T>(fn: (client: import("pg").PoolClient) => Promise<T>) {
+  const client = await getPool().connect();
+  try {
+    return await fn(client);
+  } finally {
+    client.release();
+  }
 }
 
 export async function ensureDatabase() {

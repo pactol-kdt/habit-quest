@@ -34,19 +34,44 @@ export function RewardSystemsPanel() {
     claimQuestArcReward,
     buyStreakFreeze,
     pendingClaimIds,
-    projectSave,
   } = store;
 
-  const data = useMemo(() => projectSave(), [
-    store.version,
-    store.habits,
-    store.completions,
-    store.rewardSystems,
-    store.questArcs,
-    store.seasonPass,
-    store.userProgress,
-    projectSave,
-  ]);
+  const data = useMemo(
+    () => ({
+      version: store.version,
+      habits: store.habits,
+      completions: store.completions,
+      achievements: store.achievements,
+      challenges: store.challenges,
+      shopItems: store.shopItems,
+      equippedItems: store.equippedItems,
+      wallet: store.wallet,
+      dailyRewards: store.dailyRewards,
+      levelUnlocks: store.levelUnlocks,
+      userProgress: store.userProgress,
+      settings: store.settings,
+      rewardSystems: store.rewardSystems,
+      questArcs: store.questArcs,
+      seasonPass: store.seasonPass,
+    }),
+    [
+      store.version,
+      store.habits,
+      store.completions,
+      store.achievements,
+      store.challenges,
+      store.shopItems,
+      store.equippedItems,
+      store.wallet,
+      store.dailyRewards,
+      store.levelUnlocks,
+      store.userProgress,
+      store.settings,
+      store.rewardSystems,
+      store.questArcs,
+      store.seasonPass,
+    ],
+  );
 
   const previewArcs = useMemo(() => getEffectiveQuestArcs(data), [data]);
   const activeArc = getActiveQuestArc(previewArcs);

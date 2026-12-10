@@ -1,3 +1,4 @@
+import { signUpSharedRateLimited } from "~/lib/auth/rate-limit-db";
 import { signUp } from "~/lib/v1/identity";
 import {
   asNonEmptyString,
@@ -26,6 +27,9 @@ export async function POST(request: Request) {
     typeof body.data.displayName === "string" ? body.data.displayName : "";
   if (!email) {
     return jsonError("email and password are required.", 400);
+  }
+  if (await signUpSharedRateLimited(request)) {
+    return jsonError("Too many attempts. Try again later.", 429);
   }
 
   const result = await signUp(email, password, displayName);

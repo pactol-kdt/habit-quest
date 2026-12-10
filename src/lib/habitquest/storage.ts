@@ -66,14 +66,15 @@ function mergeChallenges(
     return fallback;
   }
 
-  const savedByKey = new Map(saved.map((challenge) => [challenge.key, challenge]));
+  const savedByPeriod = new Map(
+    saved.map((challenge) => [`${challenge.key}:${challenge.startsAt}`, challenge]),
+  );
 
-  return fallback.map((seedChallenge) => {
-    const existing = savedByKey.get(seedChallenge.key);
-    if (!existing) {
-      return seedChallenge;
+  const merged = [...savedByPeriod.values()].map((existing) => {
+    const seedChallenge = fallback.find((challenge) => challenge.key === existing.key);
+    if (!seedChallenge) {
+      return existing;
     }
-
     return {
       ...seedChallenge,
       ...existing,
@@ -83,6 +84,14 @@ function mergeChallenges(
       },
     };
   });
+
+  for (const seedChallenge of fallback) {
+    if (!merged.some((challenge) => challenge.key === seedChallenge.key)) {
+      merged.push(seedChallenge);
+    }
+  }
+
+  return merged;
 }
 
 function mergeShopItems(
@@ -413,7 +422,7 @@ export function mergeCloudSaveWithLocalDraft(
     completionByKey.set(`${completion.habitId}:${completion.date}`, completion);
   }
 
-  let addedCompletions = localHasExtraCompletions || localRemovedTodayClear;
+  const addedCompletions = localHasExtraCompletions || localRemovedTodayClear;
 
   // Cloud owns habit membership. Re-adding local-only IDs resurrected habits after
   // surgical deletes whenever a stale browser draft was merged on boot/sync.

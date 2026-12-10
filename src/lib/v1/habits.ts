@@ -14,8 +14,12 @@ import {
 import { buildGamePatch, type GamePatch } from "~/lib/habitquest/game-patch";
 import { resolvePersistentGameState } from "~/lib/habitquest/game-resolution";
 import {
+  applyArchiveHabit,
   applyCreateHabit,
   applyDeleteHabit,
+  applyPauseHabit,
+  applyRestoreHabit,
+  applyResumeHabit,
   applyUpdateHabit,
 } from "~/lib/habitquest/habit-crud-mutations";
 import {
@@ -539,6 +543,64 @@ export async function deleteHabit(habitId: string): Promise<HabitCrudActionResul
     return {
       status: "error",
       error: error instanceof Error ? error.message : "Failed to delete habit.",
+    };
+  }
+}
+
+export async function setHabitLifecycle(
+  habitId: string,
+  action: "archive" | "restore" | "pause" | "resume",
+  pauseUntil: string | null,
+): Promise<HabitCrudActionResult> {
+  try {
+    if (!habitId) {
+      return { status: "error", error: "habitId is required." };
+    }
+
+    const user = await getCurrentUser();
+    if (!user) {
+      return { status: "unauthenticated" };
+    }
+
+    const database = await ensureDatabase();
+    const catalog = await loadCatalogFromDb(database);
+    const existing = await loadNormalizedSave(database, user.id, catalog);
+    if (!existing) {
+      return { status: "error", error: "No cloud save found." };
+    }
+
+    const mutation =
+      action === "archive"
+        ? applyArchiveHabit(existing.data, habitId)
+        : action === "restore"
+          ? applyRestoreHabit(existing.data, habitId)
+          : action === "pause"
+            ? applyPauseHabit(existing.data, habitId, pauseUntil)
+            : applyResumeHabit(existing.data, habitId);
+    if (!mutation.ok || !mutation.habit) {
+      return { status: "error", error: mutation.ok ? "Missing habit." : mutation.error };
+    }
+
+    const before = new Map(existing.data.habits.map((habit) => [habit.id, JSON.stringify(habit)]));
+    let updatedAt = new Date().toISOString();
+    for (const habit of mutation.data.habits) {
+      if (before.get(habit.id) === JSON.stringify(habit)) {
+        continue;
+      }
+      const saved = await persistHabitUpdate(database, user.id, habit);
+      updatedAt = saved.updatedAt;
+    }
+
+    return {
+      status: "ok",
+      habitId: mutation.habitId,
+      habit: mutation.data.habits.find((habit) => habit.id === habitId) ?? mutation.habit,
+      updatedAt,
+    };
+  } catch (error) {
+    return {
+      status: "error",
+      error: error instanceof Error ? error.message : "Failed to update habit.",
     };
   }
 }

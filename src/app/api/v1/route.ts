@@ -14,6 +14,7 @@ const RESOURCES = {
   createHabit: "POST /api/v1/habits",
   updateHabit: "PATCH /api/v1/habits/:habitId",
   deleteHabit: "DELETE /api/v1/habits/:habitId",
+  habitLifecycle: "POST /api/v1/habits/:habitId/lifecycle",
   completeHabit: "POST /api/v1/habits/:habitId/complete",
   reflectHabit: "POST /api/v1/habits/:habitId/reflection",
   uncompleteHabit: "POST /api/v1/habits/uncomplete",

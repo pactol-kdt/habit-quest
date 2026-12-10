@@ -1,3 +1,4 @@
+import { passwordResetRequestSharedRateLimited } from "~/lib/auth/rate-limit-db";
 import {
   PASSWORD_RESET_DISABLED_MESSAGE,
   PASSWORD_RESET_ENABLED,
@@ -31,6 +32,9 @@ export async function POST(request: Request) {
     const email = asNonEmptyString(body.data.email);
     if (!email) {
       return jsonError("email is required.", 400);
+    }
+    if (await passwordResetRequestSharedRateLimited(request, email)) {
+      return jsonError("Too many attempts. Try again later.", 429);
     }
 
     const result = await requestPasswordReset(email, resolveAppOrigin(request));

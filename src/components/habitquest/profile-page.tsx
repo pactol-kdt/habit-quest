@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { useIsClient } from "~/hooks/use-is-client";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { AvatarWithFrame } from "~/components/habitquest/cosmetic-art";
@@ -41,14 +42,15 @@ export function ProfilePage() {
   } = useHabitQuestStore((state) => state);
   const { userProgress } = useEffectiveProgress();
   const [displayNameDraft, setDisplayNameDraft] = useState(settings.displayName);
+  const [draftSource, setDraftSource] = useState(settings.displayName);
+  if (settings.displayName !== draftSource) {
+    setDraftSource(settings.displayName);
+    setDisplayNameDraft(settings.displayName);
+  }
   const hero = PAGE_HEROES.profile;
   const profile = getProfileDisplay(shopItems, equippedItems);
   const displayName = settings.displayName.trim() || "Adventurer";
   const streakTier = getStreakFireTier(userProgress.currentStreak);
-
-  useEffect(() => {
-    setDisplayNameDraft(settings.displayName);
-  }, [settings.displayName]);
 
   if (!hydrated) {
     return (
@@ -292,11 +294,7 @@ function ChangePasswordDialog({
   open: boolean;
   onClose: () => void;
 }) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useIsClient();
 
   if (!mounted) {
     return null;

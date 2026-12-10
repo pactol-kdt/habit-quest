@@ -1,3 +1,4 @@
+import { signInSharedRateLimited } from "~/lib/auth/rate-limit-db";
 import { signIn } from "~/lib/v1/identity";
 import {
   asNonEmptyString,
@@ -24,6 +25,9 @@ export async function POST(request: Request) {
   const password = typeof body.data.password === "string" ? body.data.password : "";
   if (!email) {
     return jsonError("email and password are required.", 400);
+  }
+  if (await signInSharedRateLimited(request, email)) {
+    return jsonError("Too many attempts. Try again later.", 429);
   }
 
   const result = await signIn(email, password);

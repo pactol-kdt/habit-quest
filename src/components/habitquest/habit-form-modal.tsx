@@ -125,7 +125,7 @@ function HabitFormDialog({
         }
         return true;
       }),
-    [habit?.id, habits],
+    [habit, habits],
   );
 
   const canLinkHabits = stackableHabits.length > 0 || Boolean(values.stackAfterHabitId);

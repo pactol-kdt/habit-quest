@@ -15,9 +15,11 @@ import {
   normalizeHabitLoopFormFields,
   sortHabitsByLoop,
 } from "./habit-loop";
+import { isArchivedOnDate, isPausedOnDate, matchesRecurrence, scheduleForDate } from "./habit-lifecycle";
 import type {
   Achievement,
   Challenge,
+  ChallengePeriod,
   DailyRewardState,
   ExpHistoryEntry,
   Habit,
@@ -175,19 +177,34 @@ export function getWeeklyWeekday(habit: Habit) {
 
 export function isHabitDueOnDate(habit: Habit, date: string) {
   const habitCreatedDate = habit.createdAt.slice(0, 10);
-  if (getDaysBetween(habitCreatedDate, date) < 0) {
+  if (date < habitCreatedDate) {
+    return false;
+  }
+  if (isArchivedOnDate(habit, date) || isPausedOnDate(habit, date)) {
     return false;
   }
 
-  if (habit.recurrence === "daily") {
-    return true;
+  const schedule = scheduleForDate(habit, date);
+  if (schedule.certainty === "unknown") {
+    return false;
   }
 
-  if (habit.recurrence === "weekly") {
-    return fromDateString(date).getDay() === getWeeklyWeekday(habit);
-  }
+  return matchesRecurrence(habit, date, schedule.recurrence, schedule.customDays);
+}
 
-  return habit.customDays.includes(fromDateString(date).getDay());
+export function selectCurrentChallenge(
+  challenges: Challenge[],
+  period: ChallengePeriod,
+  referenceDate = new Date(),
+) {
+  const startsAt =
+    period === "weekly"
+      ? getStartOfCurrentWeekKey(referenceDate)
+      : getStartOfCurrentMonthKey(referenceDate);
+  return (
+    challenges.find((challenge) => challenge.period === period && challenge.startsAt === startsAt) ??
+    null
+  );
 }
 
 export function getDueHabitsForDate(habits: Habit[], date: string) {
@@ -587,35 +604,78 @@ export function calculateChallengeProgress(
   };
 }
 
+function periodBounds(period: Challenge["period"], referenceDate: Date) {
+  if (period === "weekly") {
+    return {
+      startsAt: getStartOfCurrentWeekKey(referenceDate),
+      endsAt: getEndOfCurrentWeekKey(referenceDate),
+    };
+  }
+  return {
+    startsAt: getStartOfCurrentMonthKey(referenceDate),
+    endsAt: getEndOfCurrentMonthKey(referenceDate),
+  };
+}
+
 export function reconcileChallenges(
   challenges: Challenge[],
   data: HabitQuestData,
   referenceDate = new Date(),
 ) {
   const autoClaims: Challenge[] = [];
+  const next: Challenge[] = [];
+  const covered = new Set<string>();
+  const paidKeys = new Set<string>();
 
-  const nextChallenges = challenges.map((challenge) => {
-    const expectedStartsAt =
-      challenge.period === "weekly"
-        ? getStartOfCurrentWeekKey(referenceDate)
-        : getStartOfCurrentMonthKey(referenceDate);
-    const expectedEndsAt =
-      challenge.period === "weekly"
-        ? getEndOfCurrentWeekKey(referenceDate)
-        : getEndOfCurrentMonthKey(referenceDate);
-
-    const shouldReset =
-      challenge.startsAt !== expectedStartsAt || challenge.endsAt !== expectedEndsAt;
-
-    if (shouldReset && challenge.completed && !challenge.claimed) {
-      autoClaims.push(challenge);
+  for (const challenge of challenges) {
+    const bounds = periodBounds(challenge.period, referenceDate);
+    const current =
+      challenge.startsAt === bounds.startsAt && challenge.endsAt === bounds.endsAt;
+    if (current) {
+      next.push(calculateChallengeProgress(challenge, data, referenceDate));
+      covered.add(challenge.key);
+      continue;
     }
 
-    return calculateChallengeProgress(challenge, data, referenceDate);
-  });
+    if (challenge.completed && !challenge.claimed && !paidKeys.has(challenge.key)) {
+      const settled = { ...challenge, claimed: true };
+      paidKeys.add(challenge.key);
+      autoClaims.push(settled);
+      next.push(settled);
+      continue;
+    }
+
+    next.push(challenge.completed && !challenge.claimed ? { ...challenge, claimed: true } : challenge);
+  }
+
+  for (const key of new Set(challenges.map((challenge) => challenge.key))) {
+    if (covered.has(key)) {
+      continue;
+    }
+    const template = challenges.find((challenge) => challenge.key === key);
+    if (!template) {
+      continue;
+    }
+    const bounds = periodBounds(template.period, referenceDate);
+    next.push(
+      calculateChallengeProgress(
+        {
+          ...template,
+          id: createId("challenge"),
+          progress: 0,
+          completed: false,
+          claimed: false,
+          startsAt: bounds.startsAt,
+          endsAt: bounds.endsAt,
+        },
+        data,
+        referenceDate,
+      ),
+    );
+  }
 
   return {
-    challenges: nextChallenges,
+    challenges: next,
     autoClaims,
   };
 }

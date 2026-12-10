@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, eq, inArray, lt } from "drizzle-orm";
+import { habitFromDbRow } from "~/lib/db/habit-record";
 import { db } from "~/lib/db";
 import {
   habits,
@@ -24,7 +25,7 @@ import {
   type PlannedPushSlot,
 } from "~/lib/push/timezone";
 import { isWebPushConfigured, sendWebPush, type PushPayload } from "~/lib/push/web-push";
-import type { Habit, HabitDifficulty, HabitRecurrence } from "~/types/habitquest";
+import type { Habit } from "~/types/habitquest";
 
 type Database = typeof db;
 
@@ -98,23 +99,7 @@ function payloadForSlot(
 
 async function loadHabitsForUser(database: Database, userId: string): Promise<Habit[]> {
   const rows = await database.select().from(habits).where(eq(habits.userId, userId));
-  return rows.map((row) => ({
-    id: row.id,
-    title: row.title,
-    description: row.description,
-    difficulty: row.difficulty as HabitDifficulty,
-    recurrence: row.recurrence as HabitRecurrence,
-    customDays: Array.isArray(row.customDays) ? row.customDays : [],
-    stackAfter: row.stackAfter ?? "",
-    stackAfterHabitId: row.stackAfterHabitId ?? null,
-    cueTime: row.cueTime ?? null,
-    cueContext: row.cueContext ?? "",
-    identityWhy: row.identityWhy ?? "",
-    desiredFeeling: row.desiredFeeling ?? "",
-    tinyVersion: row.tinyVersion ?? "",
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  }));
+  return rows.map((row) => habitFromDbRow(row));
 }
 
 async function loadIncompleteDueHabits(

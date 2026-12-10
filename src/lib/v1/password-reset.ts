@@ -8,7 +8,7 @@ import { sendTransactionalEmail } from "~/lib/email/resend";
 import { getHabitQuestLogoAttachment } from "~/lib/email/brand-assets";
 import { buildPasswordResetEmail } from "~/lib/email/templates/password-reset";
 import { ensureDatabase } from "~/lib/db";
-import { passwordResetTokens, users } from "~/lib/db/schema";
+import { passwordResetTokens, sessions, users } from "~/lib/db/schema";
 
 const RESET_TTL_MS = 60 * 60 * 1000;
 const GENERIC_OK = "If that email has an account, we sent a reset link.";
@@ -91,16 +91,16 @@ export async function requestPasswordReset(emailInput: string, origin: string) {
       ...(logo ? { inlineImages: [logo] } : {}),
     });
 
-    if (!mailed.ok) {
-      console.error("[habitquest] Password reset email failed:", mailed.error);
-    }
-
     if (!mailed.ok || !mailed.delivered) {
-      console.info(`[habitquest] Password reset URL for ${user.email}: ${resetUrl}`);
+      await database.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, user.id));
+      console.error("[habitquest] Password reset email was not delivered.");
     }
   } catch (error) {
-    console.error("[habitquest] Password reset email threw:", error);
-    console.info(`[habitquest] Password reset URL for ${user.email}: ${resetUrl}`);
+    await database.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, user.id));
+    console.error(
+      "[habitquest] Password reset email failed.",
+      error instanceof Error ? error.name : "Error",
+    );
   }
 
   return { ok: true as const, message: GENERIC_OK };
@@ -142,6 +142,7 @@ export async function resetPasswordWithToken(token: string, password: string) {
     .where(eq(users.id, row.userId));
 
   await database.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, row.userId));
+  await database.delete(sessions).where(eq(sessions.userId, row.userId));
 
   return { ok: true as const };
 }

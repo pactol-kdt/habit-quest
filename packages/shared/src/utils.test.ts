@@ -134,7 +134,13 @@ describe("challenge rollover", () => {
     const result = reconcileChallenges([staleChallenge], data, new Date(2026, 0, 7));
     assert.equal(result.autoClaims.length, 1);
     assert.equal(result.autoClaims[0]?.key, staleChallenge.key);
-    assert.notEqual(result.challenges[0]?.startsAt, "2020-01-06");
+    assert.equal(result.autoClaims[0]?.claimed, true);
+    assert.equal(result.autoClaims[0]?.startsAt, "2020-01-06");
+    const current = result.challenges.find((challenge) => challenge.startsAt !== "2020-01-06");
+    assert.ok(current);
+    assert.equal(current?.claimed, false);
+    const again = reconcileChallenges(result.challenges, data, new Date(2026, 0, 7));
+    assert.equal(again.autoClaims.length, 0);
   });
 });
 

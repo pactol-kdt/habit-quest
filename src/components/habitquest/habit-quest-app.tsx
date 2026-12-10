@@ -21,6 +21,7 @@ import {
   getWeeklyCompletionCapacity,
   hasCompletionForDate,
   isFeatureUnlocked,
+  selectCurrentChallenge,
 } from "~/lib/habitquest/utils";
 import { PetPortrait, type PetMood } from "~/components/habitquest/pet-card";
 import { getPetProgress } from "~/lib/habitquest/pet";
@@ -28,6 +29,18 @@ import { PulseOnChange } from "~/components/habitquest/pulse-on-change";
 import { useHabitQuestStore } from "~/store/habitquest-store";
 import { useEffectiveProgress } from "~/hooks/use-effective-progress";
 import type { Habit } from "~/types/habitquest";
+
+function stableSpeechIndex(key: string, length: number) {
+  if (length <= 1) {
+    return 0;
+  }
+  let hash = 2166136261;
+  for (let index = 0; index < key.length; index += 1) {
+    hash ^= key.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % length;
+}
 
 export function HabitQuestApp() {
   const [modalOpen, setModalOpen] = useState(false);
@@ -41,12 +54,21 @@ export function HabitQuestApp() {
 
   const {
     hydrated,
+    version,
     habits,
     completions,
+    achievements,
     challenges,
+    shopItems,
+    equippedItems,
+    wallet,
     levelUnlocks,
     dailyRewards,
+    userProgress: storedProgress,
     settings,
+    rewardSystems,
+    questArcs,
+    seasonPass,
     createHabit,
     updateHabit,
     deleteHabit,
@@ -55,29 +77,46 @@ export function HabitQuestApp() {
     recordCompletionReflection,
     pendingHabitIds,
     pendingHabitActions,
-    projectSave,
   } = store;
 
   const fullData = useMemo(
-    () => (hydrated ? projectSave() : null),
+    () =>
+      hydrated
+        ? {
+            version,
+            habits,
+            completions,
+            achievements,
+            challenges,
+            shopItems,
+            equippedItems,
+            wallet,
+            dailyRewards,
+            levelUnlocks,
+            userProgress: storedProgress,
+            settings,
+            rewardSystems,
+            questArcs,
+            seasonPass,
+          }
+        : null,
     [
       hydrated,
-      projectSave,
-      store.version,
-      store.habits,
-      store.completions,
-      store.achievements,
-      store.challenges,
-      store.shopItems,
-      store.levelUnlocks,
-      store.equippedItems,
-      store.wallet,
-      store.dailyRewards,
-      store.userProgress,
-      store.settings,
-      store.rewardSystems,
-      store.questArcs,
-      store.seasonPass,
+      version,
+      habits,
+      completions,
+      achievements,
+      challenges,
+      shopItems,
+      equippedItems,
+      wallet,
+      dailyRewards,
+      levelUnlocks,
+      storedProgress,
+      settings,
+      rewardSystems,
+      questArcs,
+      seasonPass,
     ],
   );
 
@@ -155,11 +194,11 @@ export function HabitQuestApp() {
   const speechKey = `${today}:${todayReward.completedCount}:${dueCount}:${speechLines.join("|")}`;
   let petLine = spoken.line;
   if (spoken.key !== speechKey) {
-    petLine = speechLines[Math.floor(Math.random() * speechLines.length)] ?? speechLines[0] ?? "";
+    petLine = speechLines[stableSpeechIndex(speechKey, speechLines.length)] ?? speechLines[0] ?? "";
     setSpoken({ key: speechKey, line: petLine });
   }
 
-  const weeklyChallenge = challenges.find((challenge) => challenge.period === "weekly") ?? null;
+  const weeklyChallenge = selectCurrentChallenge(challenges, "weekly");
   const weeklyUnlocked = isFeatureUnlocked(levelUnlocks, "weekly-challenges");
   const weekRewardReady = Boolean(
     weeklyChallenge && weeklyUnlocked && weeklyChallenge.completed && !weeklyChallenge.claimed,

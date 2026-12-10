@@ -6,6 +6,7 @@ import { DEFAULT_REMINDER_LOCAL_TIME } from "@habitquest/shared";
 import type { HabitQuestCatalog } from "~/lib/habitquest/catalog";
 import { mergeCompletionsForFullSave } from "~/lib/habitquest/save-integrity";
 import { normalizeHabitQuestData } from "~/lib/habitquest/storage";
+import { habitFromDbRow, habitToDbUpdate, habitToDbValues } from "~/lib/db/habit-record";
 import { db } from "~/lib/db";
 import { loadCatalogFromDb } from "~/lib/db/catalog-repository";
 import {
@@ -146,25 +147,7 @@ export async function loadNormalizedSave(
 
   const partial = {
     version: meta.version,
-    habits: habitRows.map(
-      (row): Habit => ({
-        id: row.id,
-        title: row.title,
-        description: row.description,
-        difficulty: row.difficulty as Habit["difficulty"],
-        recurrence: row.recurrence as Habit["recurrence"],
-        customDays: Array.isArray(row.customDays) ? row.customDays : [],
-        stackAfter: row.stackAfter ?? "",
-        stackAfterHabitId: row.stackAfterHabitId ?? null,
-        cueTime: row.cueTime ?? null,
-        cueContext: row.cueContext ?? "",
-        identityWhy: row.identityWhy ?? "",
-        desiredFeeling: row.desiredFeeling ?? "",
-        tinyVersion: row.tinyVersion ?? "",
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-      }),
-    ),
+    habits: habitRows.map((row) => habitFromDbRow(row)),
     completions: completionRows.map((row) => completionFromRow(row)),
     wallet: walletRows[0]
       ? {
@@ -351,26 +334,7 @@ export async function replaceNormalizedSave(
   if (isInitialCloudSeed) {
     // First cloud save / legacy migration — seed habit rows once.
     if (normalized.habits.length) {
-      await tx.insert(habits).values(
-        normalized.habits.map((habit) => ({
-          id: habit.id,
-          userId,
-          title: habit.title,
-          description: habit.description,
-          difficulty: habit.difficulty,
-          recurrence: habit.recurrence,
-          customDays: habit.customDays,
-          stackAfter: habit.stackAfter,
-          stackAfterHabitId: habit.stackAfterHabitId,
-          cueTime: habit.cueTime,
-          cueContext: habit.cueContext,
-          identityWhy: habit.identityWhy,
-          desiredFeeling: habit.desiredFeeling,
-          tinyVersion: habit.tinyVersion,
-          createdAt: habit.createdAt,
-          updatedAt: habit.updatedAt,
-        })),
-      );
+      await tx.insert(habits).values(normalized.habits.map((habit) => habitToDbValues(userId, habit)));
     }
   } else {
     for (const habit of normalized.habits) {
@@ -380,21 +344,7 @@ export async function replaceNormalizedSave(
       }
       await database
         .update(habits)
-        .set({
-          title: habit.title,
-          description: habit.description,
-          difficulty: habit.difficulty,
-          recurrence: habit.recurrence,
-          customDays: habit.customDays,
-          stackAfter: habit.stackAfter,
-          stackAfterHabitId: habit.stackAfterHabitId,
-          cueTime: habit.cueTime,
-          cueContext: habit.cueContext,
-          identityWhy: habit.identityWhy,
-          desiredFeeling: habit.desiredFeeling,
-          tinyVersion: habit.tinyVersion,
-          updatedAt: habit.updatedAt,
-        })
+        .set(habitToDbUpdate(habit))
         .where(and(eq(habits.userId, userId), eq(habits.id, habit.id)));
     }
   }
@@ -838,24 +788,7 @@ export async function persistHabitCreate(
 ) {
   const updatedAt = new Date().toISOString();
   return database.transaction(async (tx) => {
-    await tx.insert(habits).values({
-      id: habit.id,
-      userId,
-      title: habit.title,
-      description: habit.description,
-      difficulty: habit.difficulty,
-      recurrence: habit.recurrence,
-      customDays: habit.customDays,
-      stackAfter: habit.stackAfter,
-      stackAfterHabitId: habit.stackAfterHabitId,
-      cueTime: habit.cueTime,
-      cueContext: habit.cueContext,
-      identityWhy: habit.identityWhy,
-      desiredFeeling: habit.desiredFeeling,
-      tinyVersion: habit.tinyVersion,
-      createdAt: habit.createdAt,
-      updatedAt: habit.updatedAt,
-    });
+    await tx.insert(habits).values(habitToDbValues(userId, habit));
     await touchSaveMeta(tx, userId, updatedAt);
     return { updatedAt, version: SAVE_VERSION, habit };
   });
@@ -871,26 +804,7 @@ export async function replaceOnboardingHabits(
   return database.transaction(async (tx) => {
     await tx.delete(habits).where(eq(habits.userId, userId));
     if (nextHabits.length > 0) {
-      await tx.insert(habits).values(
-        nextHabits.map((habit) => ({
-          id: habit.id,
-          userId,
-          title: habit.title,
-          description: habit.description,
-          difficulty: habit.difficulty,
-          recurrence: habit.recurrence,
-          customDays: habit.customDays,
-          stackAfter: habit.stackAfter,
-          stackAfterHabitId: habit.stackAfterHabitId,
-          cueTime: habit.cueTime,
-          cueContext: habit.cueContext,
-          identityWhy: habit.identityWhy,
-          desiredFeeling: habit.desiredFeeling,
-          tinyVersion: habit.tinyVersion,
-          createdAt: habit.createdAt,
-          updatedAt: habit.updatedAt,
-        })),
-      );
+      await tx.insert(habits).values(nextHabits.map((habit) => habitToDbValues(userId, habit)));
     }
     await touchSaveMeta(tx, userId, updatedAt);
     return { updatedAt, habits: nextHabits };
@@ -905,24 +819,14 @@ export async function persistHabitUpdate(
 ) {
   const updatedAt = new Date().toISOString();
   return database.transaction(async (tx) => {
-    await tx
+    const updated = await tx
       .update(habits)
-      .set({
-        title: habit.title,
-        description: habit.description,
-        difficulty: habit.difficulty,
-        recurrence: habit.recurrence,
-        customDays: habit.customDays,
-        stackAfter: habit.stackAfter,
-        stackAfterHabitId: habit.stackAfterHabitId,
-        cueTime: habit.cueTime,
-        cueContext: habit.cueContext,
-        identityWhy: habit.identityWhy,
-        desiredFeeling: habit.desiredFeeling,
-        tinyVersion: habit.tinyVersion,
-        updatedAt: habit.updatedAt,
-      })
-      .where(and(eq(habits.userId, userId), eq(habits.id, habit.id)));
+      .set(habitToDbUpdate(habit))
+      .where(and(eq(habits.userId, userId), eq(habits.id, habit.id)))
+      .returning({ id: habits.id });
+    if (!updated.length) {
+      throw new Error("Habit not found.");
+    }
     await touchSaveMeta(tx, userId, updatedAt);
     return { updatedAt, version: SAVE_VERSION, habit };
   });
@@ -1010,6 +914,10 @@ type EconomyBundle = {
   newExpEntryIds: string[];
   newOwnedItemIds: string[];
   streakFreezes?: number;
+  /** When set, the freeze write succeeds only if the row still holds this count. */
+  expectedStreakFreezes?: number;
+  /** When set, the wallet write succeeds only if spendable coins still match. */
+  expectedCoins?: number;
   seasonPassCompletions?: number;
   challenge?: { challengeKey: string; startsAt: string; claimed: boolean };
   challenges?: Array<{ challengeKey: string; startsAt: string; claimed: boolean }>;
@@ -1031,7 +939,22 @@ export async function persistEconomyClaim(
 ) {
   const updatedAt = new Date().toISOString();
   return database.transaction(async (tx) => {
-    await writeWallet(tx, userId, bundle.wallet);
+    if (bundle.expectedCoins !== undefined) {
+      const walletRows = await tx
+        .update(wallets)
+        .set({
+          totalCoins: bundle.wallet.totalCoins,
+          lifetimeCoinsEarned: bundle.wallet.lifetimeCoinsEarned,
+          lifetimeCoinsSpent: bundle.wallet.lifetimeCoinsSpent,
+        })
+        .where(and(eq(wallets.userId, userId), eq(wallets.totalCoins, bundle.expectedCoins)))
+        .returning({ userId: wallets.userId });
+      if (!walletRows.length) {
+        throw new Error("Could not buy a streak freeze. Try again.");
+      }
+    } else {
+      await writeWallet(tx, userId, bundle.wallet);
+    }
     await writeUserProgress(tx, userId, bundle.userProgress);
 
     const newEntries = bundle.userProgress.expHistory.filter((entry) =>
@@ -1055,10 +978,21 @@ export async function persistEconomyClaim(
     }
 
     if (bundle.streakFreezes !== undefined) {
-      await tx
+      const freezeRows = await tx
         .update(rewardSystems)
         .set({ streakFreezes: bundle.streakFreezes })
-        .where(eq(rewardSystems.userId, userId));
+        .where(
+          bundle.expectedStreakFreezes === undefined
+            ? eq(rewardSystems.userId, userId)
+            : and(
+                eq(rewardSystems.userId, userId),
+                eq(rewardSystems.streakFreezes, bundle.expectedStreakFreezes),
+              ),
+        )
+        .returning({ userId: rewardSystems.userId });
+      if (bundle.expectedStreakFreezes !== undefined && !freezeRows.length) {
+        throw new Error("Could not buy a streak freeze. Try again.");
+      }
     }
 
     if (bundle.seasonPassCompletions !== undefined) {
@@ -1073,7 +1007,7 @@ export async function persistEconomyClaim(
       ...(bundle.challenges ?? []),
     ];
     for (const challenge of challengeUpdates) {
-      await tx
+      const claimedRows = await tx
         .update(userChallenges)
         .set({ claimed: challenge.claimed })
         .where(
@@ -1081,8 +1015,13 @@ export async function persistEconomyClaim(
             eq(userChallenges.userId, userId),
             eq(userChallenges.challengeKey, challenge.challengeKey),
             eq(userChallenges.startsAt, challenge.startsAt),
+            ...(challenge.claimed ? [eq(userChallenges.claimed, false)] : []),
           ),
-        );
+        )
+        .returning({ id: userChallenges.id });
+      if (challenge.claimed && !claimedRows.length) {
+        throw new Error("Challenge reward unavailable.");
+      }
     }
 
     const questUpdates = [
@@ -1400,21 +1339,7 @@ export async function persistGamePatch(
       for (const habit of patch.habits) {
         await tx
           .update(habits)
-          .set({
-            title: habit.title,
-            description: habit.description,
-            difficulty: habit.difficulty,
-            recurrence: habit.recurrence,
-            customDays: habit.customDays,
-            stackAfter: habit.stackAfter,
-            stackAfterHabitId: habit.stackAfterHabitId,
-            cueTime: habit.cueTime,
-            cueContext: habit.cueContext,
-            identityWhy: habit.identityWhy,
-            desiredFeeling: habit.desiredFeeling,
-            tinyVersion: habit.tinyVersion,
-            updatedAt: habit.updatedAt,
-          })
+          .set(habitToDbUpdate(habit))
           .where(and(eq(habits.userId, userId), eq(habits.id, habit.id)));
       }
     }

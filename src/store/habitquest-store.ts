@@ -13,6 +13,7 @@ import {
   completeOnboardingRequest,
   createHabitRequest,
   deleteHabitRequest,
+  habitLifecycleRequest,
   equipShopItemRequest,
   purchaseShopItemRequest,
   settleSessionRequest,
@@ -29,9 +30,14 @@ import {
 import { applyGamePatch, type GamePatch } from "~/lib/habitquest/game-patch";
 import { resolvePersistentGameState } from "~/lib/habitquest/game-resolution";
 import {
+  applyArchiveHabit,
   applyCreateHabit,
   applyDeleteHabit,
+  applyPauseHabit,
+  applyRestoreHabit,
+  applyResumeHabit,
   applyUpdateHabit,
+  type HabitCrudResult,
 } from "~/lib/habitquest/habit-crud-mutations";
 import {
   applyCompleteHabitForToday,
@@ -90,7 +96,11 @@ export type HabitPendingAction =
   | "uncomplete"
   | "delete"
   | "create"
-  | "update";
+  | "update"
+  | "archive"
+  | "restore"
+  | "pause"
+  | "resume";
 
 type HabitQuestStore = HabitQuestData & {
   hydrated: boolean;
@@ -123,6 +133,10 @@ type HabitQuestStore = HabitQuestData & {
   createHabit: (values: HabitFormValues) => void;
   updateHabit: (habitId: string, values: HabitFormValues) => void;
   deleteHabit: (habitId: string) => void;
+  archiveHabit: (habitId: string) => void;
+  restoreHabit: (habitId: string) => void;
+  pauseHabit: (habitId: string, pauseUntil: string | null) => void;
+  resumeHabit: (habitId: string) => void;
   completeHabitForToday: (habitId: string, options?: { minimum?: boolean }) => void;
   uncompleteHabitForToday: (habitId: string) => void;
   recordCompletionReflection: (habitId: string, reflection: CompletionReflectionRecord) => void;
@@ -490,6 +504,96 @@ function nextHabitMutationSeq(habitId: string) {
 
 function isCurrentHabitMutation(habitId: string, seq: number) {
   return habitMutationSeq.get(habitId) === seq;
+}
+
+function runLifecycle(
+  get: () => HabitQuestStore,
+  set: (
+    partial:
+      | Partial<HabitQuestStore>
+      | ((state: HabitQuestStore) => Partial<HabitQuestStore>),
+  ) => void,
+  habitId: string,
+  action: "archive" | "restore" | "pause" | "resume",
+  pauseUntil: string | null,
+  mutation: HabitCrudResult,
+) {
+  const state = get();
+  if (state.pendingHabitIds.includes(habitId)) {
+    return;
+  }
+  if (!mutation.ok) {
+    set((current) => ({
+      ...pushWarningState(current, "Couldn’t update habit", mutation.error),
+    }));
+    return;
+  }
+
+  const seq = nextHabitMutationSeq(habitId);
+  const applyLocal = () => {
+    const live = withLiveHabitMembership(mutation.data);
+    const nextById = new Map(mutation.data.habits.map((habit) => [habit.id, habit]));
+    const habits = live.habits.map((habit) => {
+      const next = nextById.get(habit.id);
+      if (!next) {
+        return habit;
+      }
+      if (habit.id === habitId) {
+        return next;
+      }
+      if (habit.stackAfterHabitId === habitId && next.stackAfterHabitId !== habitId) {
+        return { ...habit, stackAfterHabitId: next.stackAfterHabitId };
+      }
+      return habit;
+    });
+    const resolution = resolveGameState({ ...live, habits });
+    const persisted = persistLocalOnly(resolution.data);
+    set((current) => ({
+      ...mergeTransientState(current, { ...resolution, data: persisted }),
+      ...withoutHabitPending(current, habitId),
+    }));
+  };
+
+  if (!state.authUser) {
+    applyLocal();
+    return;
+  }
+
+  set((current) => ({
+    ...withHabitPending(current, habitId, action),
+  }));
+
+  void habitLifecycleRequest(habitId, action, pauseUntil)
+    .then((result) => {
+      if (!isCurrentHabitMutation(habitId, seq)) {
+        return;
+      }
+      if (result.status !== "ok") {
+        set((current) => ({
+          ...withoutHabitPending(current, habitId),
+          ...pushWarningState(
+            current,
+            "Update failed",
+            result.status === "unauthenticated" ? "Sign in again to save habits." : result.error,
+          ),
+        }));
+        return;
+      }
+      applyLocal();
+    })
+    .catch((error) => {
+      if (!isCurrentHabitMutation(habitId, seq)) {
+        return;
+      }
+      set((current) => ({
+        ...withoutHabitPending(current, habitId),
+        ...pushWarningState(
+          current,
+          "Update failed",
+          error instanceof Error ? error.message : "Network error while updating habit.",
+        ),
+      }));
+    });
 }
 
 type QueuedHabitComplete = {
@@ -1226,6 +1330,25 @@ export const useHabitQuestStore = create<HabitQuestStore>((set, get) => ({
           ),
         }));
       });
+  },
+  archiveHabit: (habitId) => {
+    runLifecycle(get, set, habitId, "archive", null, applyArchiveHabit(projectData(get()), habitId));
+  },
+  restoreHabit: (habitId) => {
+    runLifecycle(get, set, habitId, "restore", null, applyRestoreHabit(projectData(get()), habitId));
+  },
+  pauseHabit: (habitId, pauseUntil) => {
+    runLifecycle(
+      get,
+      set,
+      habitId,
+      "pause",
+      pauseUntil,
+      applyPauseHabit(projectData(get()), habitId, pauseUntil),
+    );
+  },
+  resumeHabit: (habitId) => {
+    runLifecycle(get, set, habitId, "resume", null, applyResumeHabit(projectData(get()), habitId));
   },
   completeHabitForToday: (habitId, options) => {
     const state = get();
