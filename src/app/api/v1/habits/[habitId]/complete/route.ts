@@ -1,4 +1,5 @@
 import { completeHabit } from "~/lib/v1/habits";
+import { readTimeZone } from "@habitquest/shared";
 import {
   asNonEmptyString,
   isRecord,
@@ -30,7 +31,7 @@ export async function POST(
     return jsonError("dateKey must be YYYY-MM-DD.", 400);
   }
 
-  const result = await completeHabit(habitId, dateKey, body.data.minimum === true);
+  const result = await completeHabit(habitId, dateKey, body.data.minimum === true, readTimeZone(body.data.timeZone));
   if (result.status !== "ok") {
     return jsonFromUnauthenticatedOrError(result);
   }

@@ -6,7 +6,7 @@ export const STORAGE_KEY = "habitquest::save";
 export const AUTH_CACHE_KEY = "habitquest::auth-user";
 /** Local-only play without an account. Progress stays in this browser until sign-up. */
 export const GUEST_PLAY_KEY = "habitquest::guest-play";
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /** When false (signed-in), HabitQuest will not write `habitquest::save`. */
 let localPersistenceEnabled = true;

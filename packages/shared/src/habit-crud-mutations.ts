@@ -9,6 +9,12 @@ import {
   resumeHabitRecord,
 } from "./habit-lifecycle";
 import { clearBrokenStackLinks, canLinkStackAfter, wouldCreateStackCycle } from "./habit-loop";
+import {
+  timerBlocksLifecycle,
+  trackingChangeStartsOn,
+  validateTrackingInput,
+  withTrackingPeriod,
+} from "./habit-tracking";
 import { createId, getTodayDateKey, normalizeFormValues } from "./utils";
 import type { Habit, HabitFormValues, HabitQuestData } from "./types";
 
@@ -44,6 +50,30 @@ function buildHabitFields(values: HabitFormValues) {
     identityWhy: normalized.identityWhy,
     desiredFeeling: normalized.desiredFeeling,
     tinyVersion: normalized.tinyVersion,
+    trackingKind: values.trackingKind ?? "simple",
+    trackingFull: values.trackingFull ?? "",
+    trackingMinimum: values.trackingMinimum ?? "",
+    trackingUnit: values.trackingUnit ?? "",
+    trackingStep: values.trackingStep ?? "",
+  };
+}
+
+function applyTrackingFields(habit: Habit, values: HabitFormValues, data: HabitQuestData, today: string) {
+  const parsed = validateTrackingInput({
+    kind: values.trackingKind ?? "simple",
+    fullTarget: values.trackingFull ?? "",
+    minimumTarget: values.trackingMinimum ?? "",
+    unit: values.trackingUnit ?? "",
+    step: values.trackingStep ?? "",
+  });
+  if (!parsed.ok) {
+    return parsed;
+  }
+  const effectiveFrom = trackingChangeStartsOn(habit, today, data);
+  return {
+    ok: true as const,
+    trackingPeriods: withTrackingPeriod(habit, parsed.period, effectiveFrom),
+    effectiveFrom,
   };
 }
 
@@ -97,7 +127,8 @@ export function applyCreateHabit(
   }
 
   const now = new Date().toISOString();
-  const habit: Habit = {
+  const today = getTodayDateKey();
+  const draft: Habit = {
     id: habitId,
     ...fields,
     stackAfterHabitId: link.stackAfterHabitId,
@@ -109,7 +140,13 @@ export function applyCreateHabit(
     pauseIntervals: [],
     archiveIntervals: [],
     schedulePeriods: [],
+    trackingPeriods: [],
   };
+  const tracking = applyTrackingFields(draft, values, data, today);
+  if (!tracking.ok) {
+    return { ok: false, error: tracking.error };
+  }
+  const habit: Habit = { ...draft, trackingPeriods: tracking.trackingPeriods };
   habit.schedulePeriods = initialSchedulePeriod(habit);
 
   return {
@@ -147,14 +184,20 @@ export function applyUpdateHabit(
   const scheduleChanged =
     existing.recurrence !== fields.recurrence ||
     existing.customDays.join(",") !== fields.customDays.join(",");
+  const today = getTodayDateKey();
+  const tracking = applyTrackingFields(existing, values, data, today);
+  if (!tracking.ok) {
+    return { ok: false, error: tracking.error };
+  }
   const habit: Habit = {
     ...existing,
     ...fields,
     stackAfterHabitId: link.stackAfterHabitId,
     updatedAt: new Date().toISOString(),
     schedulePeriods: scheduleChanged
-      ? appendSchedulePeriod(existing, fields.recurrence, fields.customDays, getTodayDateKey())
+      ? appendSchedulePeriod(existing, fields.recurrence, fields.customDays, today)
       : existing.schedulePeriods ?? [],
+    trackingPeriods: tracking.trackingPeriods,
   };
 
   return {
@@ -186,6 +229,8 @@ export function applyDeleteHabit(
         data.habits.filter((entry) => entry.id !== habitId),
         habitId,
       ),
+      dayProgress: (data.dayProgress ?? []).filter((entry) => entry.habitId !== habitId),
+      activeTimer: data.activeTimer?.habitId === habitId ? null : data.activeTimer ?? null,
     },
     habit: null,
     habitId,
@@ -204,6 +249,9 @@ export function applyArchiveHabit(
   }
   if (isArchivedOnDate(habit, today) || habit.archivedAt) {
     return { ok: false, error: "This habit is already archived." };
+  }
+  if (timerBlocksLifecycle(data, habitId)) {
+    return { ok: false, error: "Save or cancel the timer before archiving." };
   }
 
   const archived = { ...archiveHabitRecord(habit, today), stackAfterHabitId: null };
@@ -260,6 +308,9 @@ export function applyPauseHabit(
   }
   if (habit.archivedAt || isArchivedOnDate(habit, today)) {
     return { ok: false, error: "Restore this habit before pausing it." };
+  }
+  if (timerBlocksLifecycle(data, habitId)) {
+    return { ok: false, error: "Save or cancel the timer before pausing." };
   }
   if (pauseUntil !== null && !/^\d{4}-\d{2}-\d{2}$/.test(pauseUntil)) {
     return { ok: false, error: "Pick a resume date." };

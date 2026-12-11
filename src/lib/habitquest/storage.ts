@@ -283,6 +283,8 @@ export function normalizeHabitQuestData(
         fallback.rewardSystems.seasonPassCompletions,
     },
     questArcs: mergeQuestArcs(parsed.questArcs, fallback.questArcs),
+    dayProgress: Array.isArray(parsed.dayProgress) ? parsed.dayProgress : [],
+    activeTimer: parsed.activeTimer ?? null,
     seasonPass: {
       ...fallback.seasonPass,
       ...(parsed.seasonPass ?? {}),
@@ -319,6 +321,16 @@ export function mergeCloudSaveWithLocalDraft(
   if (!local) {
     return { data: cloud, shouldPush: false };
   }
+
+  const measured = mergeMeasuredActivity(cloud, local);
+  const deliver = (data: HabitQuestData, shouldPush: boolean) => ({
+    data: {
+      ...data,
+      dayProgress: measured.rows,
+      activeTimer: measured.timer,
+    },
+    shouldPush: shouldPush || measured.changed,
+  });
 
   const mergedDailyRewards = {
     lastLoginDate: pickLaterDateKey(
@@ -392,7 +404,7 @@ export function mergeCloudSaveWithLocalDraft(
     !localDailyAhead &&
     !localRewardSystemsAhead
   ) {
-    return { data: cloud, shouldPush: false };
+    return deliver(cloud, false);
   }
 
   const completionByKey = new Map<string, HabitQuestData["completions"][number]>();
@@ -464,7 +476,7 @@ export function mergeCloudSaveWithLocalDraft(
     !localDailyAhead &&
     !localRewardSystemsAhead
   ) {
-    return { data: cloud, shouldPush: false };
+    return deliver(cloud, false);
   }
 
   const lifetimeCoinsEarned = Math.max(
@@ -494,8 +506,7 @@ export function mergeCloudSaveWithLocalDraft(
 
   const todayCombo = completions.filter((completion) => completion.date === today).length;
 
-  return {
-    data: {
+  return deliver({
       ...cloud,
       habits: [...habitById.values()],
       completions,
@@ -546,9 +557,47 @@ export function mergeCloudSaveWithLocalDraft(
         todayCombo,
         comboDate: todayCombo > 0 ? today : null,
       },
-    },
-    shouldPush: true,
-  };
+  }, true);
+}
+
+function mergeMeasuredActivity(cloud: HabitQuestData, local: HabitQuestData) {
+  const byKey = new Map<string, NonNullable<HabitQuestData["dayProgress"]>[number]>();
+  for (const entry of cloud.dayProgress ?? []) {
+    byKey.set(`${entry.habitId}:${entry.date}`, entry);
+  }
+  let changed = false;
+  for (const entry of local.dayProgress ?? []) {
+    const key = `${entry.habitId}:${entry.date}`;
+    const existing = byKey.get(key);
+    const newer =
+      !existing ||
+      entry.revision > existing.revision ||
+      (entry.revision === existing.revision && entry.updatedAt > existing.updatedAt);
+    if (!newer) {
+      continue;
+    }
+    if (
+      !existing ||
+      existing.amount !== entry.amount ||
+      existing.revision !== entry.revision
+    ) {
+      changed = true;
+    }
+    byKey.set(key, entry);
+  }
+
+  const cloudTimer = cloud.activeTimer ?? null;
+  const localTimer = local.activeTimer ?? null;
+  let timer = cloudTimer;
+  if (!cloudTimer && localTimer) {
+    timer = localTimer;
+    changed = true;
+  } else if (cloudTimer && localTimer && localTimer.revision > cloudTimer.revision) {
+    timer = localTimer;
+    changed = true;
+  }
+
+  return { rows: [...byKey.values()], timer, changed };
 }
 
 export function peekHabitQuestLocalSave(): HabitQuestData | null {
@@ -587,6 +636,8 @@ export function hasExtractableLocalProgress(data: HabitQuestData | null): boolea
 
   return (
     data.completions.length > 0 ||
+    (data.dayProgress?.length ?? 0) > 0 ||
+    Boolean(data.activeTimer) ||
     data.userProgress.totalExp > 0 ||
     data.userProgress.totalCompletedHabits > 0 ||
     data.wallet.lifetimeCoinsEarned > 0 ||

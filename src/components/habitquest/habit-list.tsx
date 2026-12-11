@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { useIsClient } from "~/hooks/use-is-client";
 import { createPortal } from "react-dom";
 import { ConfirmDialog } from "~/components/habitquest/confirm-dialog";
+import { HabitMeasureControls } from "~/components/habitquest/habit-measure-controls";
 import { HabitHistoryCalendar, HabitMasteryView, masteryRankColor } from "~/components/habitquest/habit-mastery-panel";
 import { useDialogA11y } from "~/hooks/use-dialog-a11y";
 import { CLEARED_TODAY_LABEL, DIFFICULTY_LABELS } from "~/lib/habitquest/constants";
@@ -19,6 +20,7 @@ import {
   masteryExpFromFinishCounts,
   masteryProgressFromExp,
   shouldOfferReflection,
+  trackingForDate,
   type MasteryRankId,
 } from "@habitquest/shared";
 import { cn } from "~/lib/ui/cn";
@@ -201,6 +203,7 @@ export function HabitList({
             (entry) => entry.habitId === habit.id && entry.date === dateKey,
           );
           const tiny = habit.tinyVersion.trim();
+          const measured = Boolean(trackingForDate(habit, dateKey));
           const mastery = showMastery ? masteryBadges.get(habit.id) : undefined;
 
           return (
@@ -284,7 +287,7 @@ export function HabitList({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  {completed && onUncomplete ? (
+                  {measured && !completed ? null : completed && onUncomplete ? (
                     <button
                       type="button"
                       onClick={() => requestUncomplete(habit)}
@@ -342,7 +345,8 @@ export function HabitList({
                   </button>
                 </div>
               </div>
-              {!completed && tiny && onCompleteMinimum ? (
+              {measured ? <HabitMeasureControls habit={habit} completed={completed} /> : null}
+              {!measured && !completed && tiny && onCompleteMinimum ? (
                 <button
                   type="button"
                   onClick={() => onCompleteMinimum(habit.id)}
@@ -583,7 +587,7 @@ function HabitDetailDialog({
                 <CloseIcon />
               </button>
             </div>
-            <div role="tablist" aria-label="Habit sections" className="mt-4 flex gap-1 overflow-x-auto px-5">
+            <div role="tablist" aria-label="Habit sections" className="mt-4 grid grid-cols-3 gap-1 px-5">
               {(
                 [
                   ["mastery", "Mastery"],
@@ -614,7 +618,7 @@ function HabitDetailDialog({
                       ?.focus();
                   }}
                   className={cn(
-                    "min-h-11 shrink-0 rounded-full px-3 text-sm",
+                    "min-h-11 min-w-0 rounded-full px-3 text-sm",
                     section === id ? "bg-white/10 text-white" : "text-[var(--color-text-muted)]",
                   )}
                 >

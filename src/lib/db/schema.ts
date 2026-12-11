@@ -45,8 +45,17 @@ export const saveMeta = pgTable("save_meta", {
   userId: varchar("user_id", { length: 36 })
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
-  version: integer("version").notNull().default(3),
+  version: integer("version").notNull().default(4),
   updatedAt: varchar("updated_at", { length: 40 }).notNull(),
+  activeTimer: jsonb("active_timer").$type<{
+    id: string;
+    habitId: string;
+    date: string;
+    status: "running" | "paused";
+    runningSince: string | null;
+    accumulatedSeconds: number;
+    revision: number;
+  } | null>(),
 });
 
 /** Legacy JSON blob — kept only for one-time migration into rows. */
@@ -99,9 +108,43 @@ export const habits = pgTable("habits", {
     >()
     .notNull()
     .default([]),
+  trackingPeriods: jsonb("tracking_periods")
+    .$type<
+      Array<{
+        id: string;
+        effectiveFrom: string;
+        kind: "simple" | "quantity" | "counter" | "duration";
+        fullTarget: number;
+        minimumTarget: number | null;
+        unit: string;
+        step: number;
+      }>
+    >()
+    .notNull()
+    .default([]),
   createdAt: varchar("created_at", { length: 40 }).notNull(),
   updatedAt: varchar("updated_at", { length: 40 }).notNull(),
 });
+
+export const habitDayProgress = pgTable(
+  "habit_day_progress",
+  {
+    id: varchar("id", { length: 64 }).primaryKey(),
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    habitId: varchar("habit_id", { length: 64 }).notNull(),
+    date: varchar("date", { length: 10 }).notNull(),
+    amount: integer("amount").notNull(),
+    trackingPeriodId: varchar("tracking_period_id", { length: 64 }).notNull(),
+    revision: integer("revision").notNull(),
+    operationIds: jsonb("operation_ids").$type<string[]>().notNull().default([]),
+    updatedAt: varchar("updated_at", { length: 40 }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("uniq_progress_user_habit_date").on(table.userId, table.habitId, table.date),
+  ],
+);
 
 export const habitCompletions = pgTable(
   "habit_completions",

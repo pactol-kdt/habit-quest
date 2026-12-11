@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import {
   buildHabitCalendarMonth,
   dateKeyWeekday,
+  formatTrackedAmount,
+  trackingForDate,
   habitMasterySnapshot,
   isDateKey,
   masteryMilestones,
@@ -14,6 +16,7 @@ import {
   type MasteryRankId,
 } from "@habitquest/shared";
 import { formatNumber } from "~/lib/habitquest/utils";
+import { useHabitQuestStore } from "~/store/habitquest-store";
 import { cn } from "~/lib/ui/cn";
 import type { Habit, HabitCompletion } from "~/types/habitquest";
 
@@ -321,6 +324,7 @@ export function HabitHistoryCalendar({
   const [cursor, setCursor] = useState(isDateKey(today) ? today : `${year}-${pad(month)}-01`);
   const keyboardNav = useRef(false);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const dayProgress = useHabitQuestStore((state) => state.dayProgress);
 
   const calendar = useMemo(
     () => buildHabitCalendarMonth(habit, completions, today, year, month),
@@ -344,6 +348,15 @@ export function HabitHistoryCalendar({
     year: "numeric",
   });
   const selected = calendar.weeks.flat().find((cell) => cell.date === cursor) ?? null;
+  const recorded = selected
+    ? dayProgress?.find((entry) => entry.habitId === habit.id && entry.date === selected.date) ?? null
+    : null;
+  const historical = selected ? trackingForDate(habit, selected.date) : null;
+  const measureLine = recorded && historical
+    ? `${formatTrackedAmount(historical.kind, recorded.amount)} / ${formatTrackedAmount(historical.kind, historical.fullTarget)} ${historical.unit}`
+    : recorded
+      ? "Recorded activity uses an unknown tracking setup."
+      : null;
   const inMonth = calendar.weeks.flat().filter((cell) => cell.inMonth);
   const quietMonth = inMonth.every(
     (cell) => cell.facts.summary === "future" || cell.facts.summary === "before-habit" || cell.facts.summary === "unknown",
@@ -490,6 +503,7 @@ export function HabitHistoryCalendar({
       </ul>
       <p className="text-sm leading-6 text-white" aria-live="polite">
         {selected ? `${longDate(selected.date)}. ${explainDay(selected.facts)}` : "Select a day."}
+        {measureLine ? ` ${measureLine}.` : ""}
       </p>
     </div>
   );

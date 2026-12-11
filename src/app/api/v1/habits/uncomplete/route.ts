@@ -1,4 +1,5 @@
 import { uncompleteHabit } from "~/lib/v1/habits";
+import { readTimeZone } from "@habitquest/shared";
 import {
   asNonEmptyString,
   isRecord,
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
     return jsonError("habitId and dateKey are required.", 400);
   }
 
-  const result = await uncompleteHabit(habitId, dateKey);
+  const result = await uncompleteHabit(habitId, dateKey, readTimeZone(body.data.timeZone));
   if (result.status !== "ok") {
     return jsonFromUnauthenticatedOrError(result);
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
+import { nextDialogFocusIndex } from "~/hooks/dialog-focus";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -74,14 +75,11 @@ export function useDialogA11y(
         return;
       }
 
-      const first = items[0]!;
-      const last = items[items.length - 1]!;
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        focusWithoutScroll(last);
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        focusWithoutScroll(first);
+      const current = items.indexOf(document.activeElement as HTMLElement);
+      const next = items[nextDialogFocusIndex(items.length, current, event.shiftKey)];
+      event.preventDefault();
+      if (next) {
+        focusWithoutScroll(next);
       }
     }
 

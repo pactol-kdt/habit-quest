@@ -6,7 +6,7 @@ describe("changelog", () => {
   it("keeps the newest release first", () => {
     const latest = getLatestChangelogEntry();
     assert.equal(latest, CHANGELOG[0]);
-    assert.equal(latest?.version, "0.19.1");
+    assert.equal(latest?.version, "0.20.1");
     assert.ok(latest && latest.changes.length >= 3 && latest.changes.length <= 7);
   });
 
@@ -20,6 +20,8 @@ describe("changelog", () => {
   it("treats a matching seen version as already opened", () => {
     assert.equal(isChangelogUnseen(null), true);
     assert.equal(isChangelogUnseen("0.19.0"), true);
-    assert.equal(isChangelogUnseen("0.19.1"), false);
+    assert.equal(isChangelogUnseen("0.19.1"), true);
+    assert.equal(isChangelogUnseen("0.20.0"), true);
+    assert.equal(isChangelogUnseen("0.20.1"), false);
   });
 });

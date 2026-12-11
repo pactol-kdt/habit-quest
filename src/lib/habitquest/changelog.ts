@@ -17,6 +17,29 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.20.1",
+    date: "December 11, 2026",
+    title: "Safer measured progress",
+    changes: [
+      "A progress retry that fell out of the recent list is ignored, so an old tap cannot be counted twice.",
+      "A timer uses the timezone where it was started. Midnight stays put when the server clock is in another zone.",
+      "Signed-in habit saves keep quantity, count, and duration targets.",
+      "A finish or a progress change is only accepted for today in your timezone.",
+    ],
+  },
+  {
+    version: "0.20.0",
+    date: "December 11, 2026",
+    title: "Measured habits",
+    changes: [
+      "A habit can stay a simple check, or it can track a quantity, a count, or a duration. Existing habits stay simple.",
+      "Record progress through the day. A finish is still a separate action, and it still pays once.",
+      "A minimum finish can be upgraded to a full finish the same day. The reward changes to the full finish. It does not pay both.",
+      "A duration habit can run one timer. Time is kept if you leave the page. It stops at local midnight instead of spilling into the next day.",
+      "Changing a target starts tomorrow if you already logged today. Older days keep the target they used.",
+    ],
+  },
+  {
     version: "0.19.1",
     date: "December 11, 2026",
     title: "Faster mastery ranks",

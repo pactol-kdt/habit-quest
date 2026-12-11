@@ -12,7 +12,8 @@ import {
   wouldCreateStackCycle,
 } from "~/lib/habitquest/habit-loop";
 import { cn } from "~/lib/ui/cn";
-import { emptyHabitFormValues, getDifficultyExp } from "~/lib/habitquest/utils";
+import { emptyHabitFormValues, getDifficultyExp, getTodayDateKey } from "~/lib/habitquest/utils";
+import { trackingForDate, UNIT_PRESETS, type TrackingKind } from "@habitquest/shared";
 import type { Habit, HabitDifficulty, HabitFormValues, HabitRecurrence } from "~/types/habitquest";
 
 type StackMode = "cue" | "habit";
@@ -74,6 +75,28 @@ function habitHasEasierDetails(habit: Habit | null | undefined) {
   );
 }
 
+function trackingFormDefaults(habit: Habit) {
+  const period = trackingForDate(habit, getTodayDateKey());
+  if (!period) {
+    return {
+      trackingKind: "simple" as const,
+      trackingFull: "",
+      trackingMinimum: "",
+      trackingUnit: "",
+      trackingStep: "",
+    };
+  }
+  const display = (value: number) =>
+    period.kind === "quantity" ? String(value / 1000) : period.kind === "duration" ? String(value / 60) : String(value);
+  return {
+    trackingKind: period.kind,
+    trackingFull: display(period.fullTarget),
+    trackingMinimum: period.minimumTarget === null ? "" : display(period.minimumTarget),
+    trackingUnit: period.unit,
+    trackingStep: display(period.step),
+  };
+}
+
 function HabitFormDialog({
   habit,
   habits = [],
@@ -96,6 +119,7 @@ function HabitFormDialog({
           identityWhy: habit.identityWhy,
           desiredFeeling: habit.desiredFeeling,
           tinyVersion: habit.tinyVersion,
+          ...trackingFormDefaults(habit),
         }
       : emptyHabitFormValues(),
   );
@@ -318,6 +342,79 @@ function HabitFormDialog({
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="space-y-3">
+          <p className="text-sm text-[var(--color-text-muted)]">Tracking</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {(["simple", "quantity", "counter", "duration"] as TrackingKind[]).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => updateField("trackingKind", kind)}
+                className={cn(
+                  "min-h-11 rounded-2xl border px-2 py-2 text-sm capitalize",
+                  (values.trackingKind ?? "simple") === kind
+                    ? "border-cyan-300/60 bg-cyan-300/10 text-white"
+                    : "border-white/10 bg-white/5 text-[var(--color-text-muted)]",
+                )}
+              >
+                {kind}
+              </button>
+            ))}
+          </div>
+          {(values.trackingKind ?? "simple") === "simple" ? (
+            <p className="text-sm text-[var(--color-text-muted)]">A simple habit is still one check when you finish it.</p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="text-sm text-[var(--color-text-muted)]">
+                Full target
+                <input
+                  value={values.trackingFull ?? ""}
+                  onChange={(event) => updateField("trackingFull", event.target.value)}
+                  inputMode="decimal"
+                  className="mt-1 min-h-11 w-full rounded-2xl border border-white/10 bg-transparent px-3 text-white"
+                  placeholder={(values.trackingKind ?? "simple") === "duration" ? "Minutes" : "Amount"}
+                />
+              </label>
+              <label className="text-sm text-[var(--color-text-muted)]">
+                Minimum target, optional
+                <input
+                  value={values.trackingMinimum ?? ""}
+                  onChange={(event) => updateField("trackingMinimum", event.target.value)}
+                  inputMode="decimal"
+                  className="mt-1 min-h-11 w-full rounded-2xl border border-white/10 bg-transparent px-3 text-white"
+                />
+              </label>
+              <label className="text-sm text-[var(--color-text-muted)]">
+                Unit
+                <input
+                  value={values.trackingUnit ?? ""}
+                  onChange={(event) => updateField("trackingUnit", event.target.value)}
+                  list="habit-unit-presets"
+                  className="mt-1 min-h-11 w-full rounded-2xl border border-white/10 bg-transparent px-3 text-white"
+                />
+              </label>
+              <label className="text-sm text-[var(--color-text-muted)]">
+                Step
+                <input
+                  value={values.trackingStep ?? ""}
+                  onChange={(event) => updateField("trackingStep", event.target.value)}
+                  inputMode="decimal"
+                  className="mt-1 min-h-11 w-full rounded-2xl border border-white/10 bg-transparent px-3 text-white"
+                  placeholder="1"
+                />
+              </label>
+              <datalist id="habit-unit-presets">
+                {UNIT_PRESETS.map((unit) => (
+                  <option key={unit} value={unit} />
+                ))}
+              </datalist>
+              <p className="sm:col-span-2 text-sm text-[var(--color-text-muted)]">
+                Step is how much each + or − changes today. A minimum finish has to reach the numeric minimum. The written tiny version stays guidance. If today already has progress, this change starts tomorrow.
+              </p>
+            </div>
+          )}
         </div>
 
         <button

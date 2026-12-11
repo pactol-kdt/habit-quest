@@ -29,7 +29,7 @@ import {
 import { petStageAdvanced } from "~/lib/habitquest/pet";
 import { notifyFriendsOfPetStage, notifyFriendsOfStreakMilestone, notifyNudgersIfDayCleared } from "~/lib/v1/friends";
 import { coerceFormValues, isValidDateKey } from "~/lib/v1/parse";
-import { isCompletionReflectionRecord } from "@habitquest/shared";
+import { isCompletionReflectionRecord, occurrenceDateAllowed } from "@habitquest/shared";
 import type { CompletionReflectionRecord, Habit, HabitCompletion, RewardSystems, UserProgress } from "~/types/habitquest";
 
 export type HabitActionResult =
@@ -116,6 +116,7 @@ export async function completeHabit(
   habitId: string,
   dateKey: string,
   minimum = false,
+  timeZone: string | null = null,
 ): Promise<HabitActionResult> {
   if (!habitId || typeof habitId !== "string") {
     return { status: "error", error: "habitId is required." };
@@ -124,7 +125,7 @@ export async function completeHabit(
     return { status: "error", error: "dateKey must be YYYY-MM-DD." };
   }
 
-  const batch = await completeHabits([habitId], dateKey, minimum ? [habitId] : []);
+  const batch = await completeHabits([habitId], dateKey, minimum ? [habitId] : [], timeZone);
   if (batch.status !== "ok") {
     return batch;
   }
@@ -152,6 +153,7 @@ export async function completeHabits(
   habitIdsInput: string[],
   dateKey: string,
   minimumHabitIds: string[] = [],
+  timeZone: string | null = null,
 ): Promise<HabitBatchActionResult> {
   const habitIds = [...new Set(habitIdsInput.filter((id) => typeof id === "string" && id))];
   const minimumIds = new Set(minimumHabitIds);
@@ -160,6 +162,9 @@ export async function completeHabits(
   }
   if (!isValidDateKey(dateKey)) {
     return { status: "error", error: "dateKey must be YYYY-MM-DD." };
+  }
+  if (!occurrenceDateAllowed(dateKey, timeZone)) {
+    return { status: "error", error: "A finish can only be recorded for today." };
   }
 
   const user = await getCurrentUser();
@@ -306,12 +311,16 @@ export async function completeHabits(
 export async function uncompleteHabit(
   habitId: string,
   dateKey: string,
+  timeZone: string | null = null,
 ): Promise<HabitActionResult> {
   if (!habitId || typeof habitId !== "string") {
     return { status: "error", error: "habitId is required." };
   }
   if (!isValidDateKey(dateKey)) {
     return { status: "error", error: "dateKey must be YYYY-MM-DD." };
+  }
+  if (!occurrenceDateAllowed(dateKey, timeZone)) {
+    return { status: "error", error: "A finish can only be changed for today." };
   }
 
   const user = await getCurrentUser();

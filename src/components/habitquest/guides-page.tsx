@@ -25,6 +25,10 @@ const GUIDE_SECTIONS = [
     body: "Every lasting habit is trigger → motivation → response → reward. HabitQuest lets you design the loop: stack a trigger onto something you already do, name the motivation (identity or feeling), set a bare minimum response, then enjoy the intrinsic win plus level progress that lands when you tap Done.",
   },
   {
+    title: "Measured habits",
+    body: "A habit can stay a simple check. It can also track pages, reps, or minutes. Progress is saved for that day and stays if you refresh. Reaching the target does not pay by itself. Tap the finish when you are ready. A minimum finish can be upgraded to a full finish later the same day, and that pays the difference once. A timer keeps time from the clock, not from a ticking counter. It belongs to the day you started it and does not roll into tomorrow. One timer runs at a time.",
+  },
+  {
     title: "Habit stacking",
     body: "Chains only: After habit 1 → habit 2 → habit 3. Each habit can have one next step. Free-text triggers (“after coffee”) still work anytime; linked stacks unlock a single Next glow when the previous clear lands.",
   },
@@ -46,7 +50,7 @@ const GUIDE_SECTIONS = [
   },
   {
     title: "Habit mastery",
-    body: "Open a habit in Habits to see its rank, level, and lifetime mastery EXP. A full finish adds 10. A minimum finish adds 5. Difficulty, bonus rolls, coins, level progress, and how often the habit is scheduled do not change that. A daily habit can reach Apprentice in about 10 full finishes and Legend in about 689. A weekly habit takes more finishes only because each week has one of them. Mastery level is practice. Consistency is how closely you followed the schedule you chose. Ranks are Novice, Apprentice, Adept, Expert, Master, Grandmaster, and Legend. Levels keep rising after Legend. Milestones are notes. They do not pay coins or level progress, and undoing a finish can move one back.",
+    body: "Open a habit in Habits to see its rank, level, and lifetime mastery EXP. A full finish adds 10. A minimum finish adds 5. Logging part of a measured habit does not add mastery. Difficulty, bonus rolls, coins, level progress, and how often the habit is scheduled do not change that. A daily habit can reach Apprentice in about 10 full finishes and Legend in about 689. A weekly habit takes more finishes only because each week has one of them. Mastery level is practice. Consistency is how closely you followed the schedule you chose. Ranks are Novice, Apprentice, Adept, Expert, Master, Grandmaster, and Legend. Levels keep rising after Legend. Milestones are notes. They do not pay coins or level progress, and undoing a finish can move one back.",
   },
   {
     title: "Habit streak",

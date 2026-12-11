@@ -1,4 +1,5 @@
 import { completeHabits } from "~/lib/v1/habits";
+import { readTimeZone } from "@habitquest/shared";
 import { isRecord, jsonError, jsonFromUnauthenticatedOrError, jsonOk, readJsonBody } from "~/lib/v1/http";
 import { patchBodyFromOk } from "~/lib/v1/patch-http";
 
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
     Array.isArray(body.data.minimumHabitIds)
       ? body.data.minimumHabitIds.filter((id): id is string => typeof id === "string")
       : [],
+    readTimeZone(body.data.timeZone),
   );
 
   if (result.status !== "ok") {

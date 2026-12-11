@@ -1,4 +1,5 @@
 import { isArchivedOnDate, isPausedOnDate } from "./habit-lifecycle";
+import { completionAllowed, trackingForDate } from "./habit-tracking";
 import { applyCritMultiplier, createDefaultRewardSystems, decrementCombo, getActiveShieldDates, reconcileTodayCombo, rollCritForHabit, updateCombo } from "./rewards";
 import { settleHabitDayProgress } from "./day-settlement";
 import {
@@ -127,7 +128,12 @@ export function applyCompleteHabitForToday(
   }
 
   const minimum = Boolean(options.minimum);
-  if (minimum && !habit.tinyVersion.trim()) {
+  if (trackingForDate(habit, today)) {
+    const measured = completionAllowed(data, habit, today, minimum);
+    if (!measured.ok) {
+      return { ok: false, error: measured.error };
+    }
+  } else if (minimum && !habit.tinyVersion.trim()) {
     return { ok: false, error: "This habit has no minimum version." };
   }
 

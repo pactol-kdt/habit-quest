@@ -19,15 +19,20 @@ import {
   settleSessionRequest,
   unequipShopItemRequest,
   uncompleteHabitRequest,
+  progressHabitRequest,
+  upgradeHabitRequest,
+  timerHabitRequest,
   recordReflectionRequest,
   updateHabitRequest,
   updateSettingsRequest,
+  type MeasuredSyncResult,
 } from "~/lib/v1/requests";
 import { setCloudSyncEnabled } from "~/lib/habitquest/cloud-sync";
 import {
   setLocalPersistenceEnabled,
 } from "~/lib/habitquest/constants";
 import { applyGamePatch, type GamePatch } from "~/lib/habitquest/game-patch";
+import { nextMeasuredSyncStep } from "~/lib/v1/measured-sync";
 import { resolvePersistentGameState } from "~/lib/habitquest/game-resolution";
 import {
   applyArchiveHabit,
@@ -66,7 +71,14 @@ import {
   isStreakMilestone,
 } from "~/lib/habitquest/rewards";
 import { createSeedData } from "~/lib/habitquest/seed";
-import { selectStarterHabits } from "@habitquest/shared";
+import {
+  applyDayProgress,
+  applyTimerCommand,
+  applyUpgradeMinimumToFull,
+  nextOperationId,
+  selectStarterHabits,
+  type TimerCommand,
+} from "@habitquest/shared";
 import {
   loadHabitQuestData,
   saveHabitQuestData,
@@ -139,6 +151,19 @@ type HabitQuestStore = HabitQuestData & {
   resumeHabit: (habitId: string) => void;
   completeHabitForToday: (habitId: string, options?: { minimum?: boolean }) => void;
   uncompleteHabitForToday: (habitId: string) => void;
+  adjustTodayProgress: (
+    habitId: string,
+    input: {
+      op: "increment" | "decrement" | "set" | "reset";
+      amount?: number;
+      confirm?: "downgrade" | "remove" | null;
+    },
+  ) => { ok: true } | { ok: false; error: string; needsConfirm?: "downgrade" | "remove" };
+  upgradeTodayFinish: (habitId: string) => { ok: true } | { ok: false; error: string };
+  runTimer: (
+    habitId: string,
+    action: { type: "start" | "pause" | "resume" | "stop" | "cancel"; replace?: "save" | "cancel" },
+  ) => { ok: true } | { ok: false; error: string };
   recordCompletionReflection: (habitId: string, reflection: CompletionReflectionRecord) => void;
   claimChallengeReward: (challengeId: string) => void;
   claimQuestArcReward: (arcId: string) => void;
@@ -317,6 +342,75 @@ function persistLocalOnly(nextData: HabitQuestData) {
   return nextData;
 }
 
+function mergeAuthoritativeProgress(
+  data: HabitQuestData,
+  result: Extract<MeasuredSyncResult, { status: "ok" }>,
+): HabitQuestData {
+  const dayProgress = [...(data.dayProgress ?? [])];
+  for (const row of result.dayProgress) {
+    const index = dayProgress.findIndex(
+      (entry) => entry.habitId === row.habitId && entry.date === row.date,
+    );
+    if (index === -1) {
+      dayProgress.push(row);
+    } else if (row.revision >= dayProgress[index]!.revision) {
+      dayProgress[index] = row;
+    }
+  }
+  return persistLocalOnly({
+    ...data,
+    dayProgress,
+    activeTimer: result.activeTimer,
+  });
+}
+
+async function finishMeasuredSync(
+  habitId: string,
+  seq: number,
+  snapshot: HabitQuestData,
+  title: string,
+  request: () => Promise<MeasuredSyncResult>,
+  set: (partial: Partial<HabitQuestStore> | ((state: HabitQuestStore) => Partial<HabitQuestStore>)) => void,
+  get: () => HabitQuestStore,
+) {
+  let result = await request();
+  let retried = false;
+  if (nextMeasuredSyncStep(result, retried) === "retry") {
+    retried = true;
+    result = await request();
+  }
+  if (!isCurrentHabitMutation(habitId, seq)) {
+    return;
+  }
+  const step = nextMeasuredSyncStep(result, retried);
+  if (step === "keep" && result.status === "ok") {
+    const merged = mergeAuthoritativeProgress(projectData(get()), result);
+    set((current) => ({ ...current, ...merged }));
+    return;
+  }
+  if (step === "keep") {
+    set((current) => ({
+      ...current,
+      ...pushWarningState(
+        current,
+        title,
+        "This device kept the change. Refresh to confirm it reached your account.",
+      ),
+    }));
+    return;
+  }
+  const restored = persistLocalOnly(snapshot);
+  set((current) => ({
+    ...current,
+    ...restored,
+    ...pushWarningState(
+      current,
+      title,
+      result.status === "unauthenticated" ? "Sign in again to sync this change." : result.status === "error" ? result.error : "Sign in again to sync this change.",
+    ),
+  }));
+}
+
 function applyServerPatch(current: HabitQuestData, patch: GamePatch): HabitQuestData {
   return persistLocalOnly(applyGamePatch(current, patch));
 }
@@ -354,6 +448,8 @@ function projectData(state: HabitQuestStore): HabitQuestData {
     rewardSystems: state.rewardSystems,
     questArcs: state.questArcs,
     seasonPass: state.seasonPass,
+    dayProgress: state.dayProgress ?? [],
+    activeTimer: state.activeTimer ?? null,
   };
 }
 
@@ -1565,6 +1661,113 @@ export const useHabitQuestStore = create<HabitQuestStore>((set, get) => ({
         };
       });
     })();
+  },
+  adjustTodayProgress: (habitId, input) => {
+    const state = get();
+    const today = getTodayDateKey();
+    const snapshot = projectData(state);
+    const current = snapshot.dayProgress?.find((entry) => entry.habitId === habitId && entry.date === today);
+    const operationId = nextOperationId(current?.operationIds, createId("op"));
+    const mutation = applyDayProgress(snapshot, habitId, today, {
+      ...input,
+      operationId,
+      expectedRevision: current?.revision,
+    });
+    if (!mutation.ok) {
+      return mutation;
+    }
+    const seq = nextHabitMutationSeq(habitId);
+    const optimistic = persistLocalOnly(resolveGameState(mutation.data).data);
+    set((currentState) => ({ ...currentState, ...optimistic }));
+    if (!get().authUser) {
+      return { ok: true };
+    }
+    void finishMeasuredSync(
+      habitId,
+      seq,
+      snapshot,
+      "Progress was not saved",
+      () => progressHabitRequest(habitId, {
+        dateKey: today,
+        op: input.op,
+        amount: input.amount,
+        operationId,
+        expectedRevision: current?.revision,
+        confirm: input.confirm ?? null,
+      }),
+      set,
+      get,
+    );
+    return { ok: true };
+  },
+  upgradeTodayFinish: (habitId) => {
+    const state = get();
+    const today = getTodayDateKey();
+    const snapshot = projectData(state);
+    const mutation = applyUpgradeMinimumToFull(snapshot, habitId, today);
+    if (!mutation.ok) {
+      return mutation;
+    }
+    const seq = nextHabitMutationSeq(habitId);
+    const optimistic = persistLocalOnly(resolveGameState(mutation.data).data);
+    set((currentState) => ({ ...currentState, ...optimistic }));
+    if (!get().authUser) {
+      return { ok: true };
+    }
+    void finishMeasuredSync(
+      habitId,
+      seq,
+      snapshot,
+      "Upgrade was not saved",
+      () => upgradeHabitRequest(habitId, today),
+      set,
+      get,
+    );
+    return { ok: true };
+  },
+  runTimer: (habitId, action) => {
+    const state = get();
+    const today = getTodayDateKey();
+    const snapshot = projectData(state);
+    const progress = snapshot.dayProgress?.find((entry) => entry.habitId === habitId && entry.date === today);
+    const operationId = nextOperationId(progress?.operationIds, createId("op"));
+    const now = new Date().toISOString();
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const command: TimerCommand =
+      action.type === "start"
+        ? { type: "start", habitId, now, replace: action.replace, timeZone }
+        : action.type === "pause"
+          ? { type: "pause", now }
+          : action.type === "resume"
+            ? { type: "resume", now }
+            : action.type === "stop"
+              ? { type: "stop", now, operationId }
+              : { type: "cancel" };
+    const mutation = applyTimerCommand(snapshot, today, command);
+    if (!mutation.ok) {
+      return mutation;
+    }
+    const seq = nextHabitMutationSeq(habitId);
+    const optimistic = persistLocalOnly(resolveGameState(mutation.data).data);
+    set((currentState) => ({ ...currentState, ...optimistic }));
+    if (!get().authUser) {
+      return { ok: true };
+    }
+    void finishMeasuredSync(
+      habitId,
+      seq,
+      snapshot,
+      "Timer was not saved",
+      () => timerHabitRequest(habitId, {
+        dateKey: today,
+        type: action.type,
+        operationId,
+        replace: action.replace,
+      }),
+      set,
+      get,
+    );
+    return { ok: true };
   },
   claimChallengeReward: (challengeId) => {
     const state = get();

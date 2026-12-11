@@ -68,6 +68,8 @@ export interface Habit {
    * they are not rewritten to match the current recurrence.
    */
   schedulePeriods?: HabitSchedulePeriod[];
+  /** Empty or omitted means a simple checkbox habit. */
+  trackingPeriods?: HabitTrackingPeriod[];
 }
 
 export interface HabitPauseInterval {
@@ -92,6 +94,49 @@ export interface HabitSchedulePeriod {
   recurrence: HabitRecurrence;
   customDays: number[];
   certainty: "recorded";
+}
+
+/** Missing periods mean a simple checkbox habit. */
+export type TrackingKind = "simple" | "quantity" | "counter" | "duration";
+
+/**
+ * Effective-dated measurement. Quantity amounts are thousandths of a unit.
+ * Counter amounts are whole counts. Duration amounts are seconds.
+ */
+export interface HabitTrackingPeriod {
+  id: string;
+  effectiveFrom: string;
+  kind: TrackingKind;
+  fullTarget: number;
+  minimumTarget: number | null;
+  unit: string;
+  step: number;
+}
+
+export interface HabitDayProgress {
+  id: string;
+  habitId: string;
+  date: string;
+  amount: number;
+  trackingPeriodId: string;
+  revision: number;
+  /** Recent idempotency keys. Bounded. */
+  operationIds: string[];
+  updatedAt: string;
+}
+
+/** One running or paused duration session for the whole save. */
+export interface HabitTimerSession {
+  id: string;
+  habitId: string;
+  /** Occurrence date the session was started on. Elapsed time stays on this date. */
+  date: string;
+  status: "running" | "paused";
+  runningSince: string | null;
+  accumulatedSeconds: number;
+  revision: number;
+  /** IANA zone captured when the session started. Midnight is calculated here. */
+  timeZone?: string;
 }
 
 export interface HabitCompletion {
@@ -309,6 +354,10 @@ export interface HabitQuestData {
   rewardSystems: RewardSystems;
   questArcs: QuestArc[];
   seasonPass: SeasonPassState;
+  /** Measured activity that is not itself a rewarded finish. */
+  dayProgress?: HabitDayProgress[];
+  /** At most one duration timer for the save. */
+  activeTimer?: HabitTimerSession | null;
 }
 
 export interface HabitFormValues {
@@ -324,6 +373,12 @@ export interface HabitFormValues {
   identityWhy: string;
   desiredFeeling: string;
   tinyVersion: string;
+  trackingKind?: TrackingKind;
+  /** User-entered target text. Quantity may include a decimal. Duration is minutes. */
+  trackingFull?: string;
+  trackingMinimum?: string;
+  trackingUnit?: string;
+  trackingStep?: string;
 }
 
 export interface RewardToast {

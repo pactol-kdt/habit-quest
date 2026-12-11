@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+## 0.20.1 - Safer measured progress
+
+### Fixed
+- A measured progress retry whose operation id has fallen out of the recent list is rejected. A new sequenced change still applies. Replaying an id that is still remembered stays a no-op.
+- Duration timers store the IANA timezone where they started and cap elapsed time at that zone's next midnight. A server in another timezone no longer moves the cap. Spring-forward and fall-back are measured from the UTC timestamp, not the wall-clock label.
+- Creating or editing a habit while signed in keeps the tracking type, target, minimum, unit, and step. Those fields were dropped before the save was written.
+- Authenticated progress, finish, undo, and timer requests are accepted only for today on the server, or today in the timezone sent with the request.
+
+## 0.20.0 - Advanced habit tracking
+
+### Added
+- Optional tracking on a habit: simple check (the default), quantity, counter, or duration. Quantity is stored as thousandths so decimals stay exact. Counters are whole numbers. Duration is stored in seconds and edited in minutes. Units are free text, with presets such as pages, glasses, and minutes.
+- One progress row per habit and local date. Increment, decrement, direct entry, and reset stay on that row. Progress can pass the target. The bar stops at 100% and the amount stays visible.
+- A same-day upgrade from a recorded minimum finish to a full finish. It keeps the same completion, pays the difference, and moves mastery from 5 MXP to 10 MXP. Lifetime finish count stays one.
+- One duration timer per save. Elapsed time comes from timestamps plus accumulated seconds. Stop writes that time once. A session is capped at the local midnight of the day it started. Time after midnight stays pending until you save it onto that earlier day. Saving it does not grant a finish.
+- Save format version 4. Older saves load as simple habits with no progress and no timer. Schema revision 16 adds `habits.tracking_periods`, `habit_day_progress`, and `save_meta.active_timer`.
+
+### Rules
+- A measured finish is confirmed separately from progress. The server checks the stored amount. Partial progress, a running timer, and going past the target do not pay character EXP or mastery EXP.
+- A target, unit, or tracking-type change starts tomorrow when today already has progress, a finish, or a timer. Otherwise it can start today. Older days keep their own configuration. Custom units are not converted.
+- A correction that would invalidate a finish asks first. Undo removes the finish and keeps the measured amount. Progress cannot go below zero.
+- Pause and archive are refused while a timer is open. Save or cancel it first. Archived and paused habits keep their history and do not take new progress.
+
 ## 0.19.1 - Mastery rebalance
 
 ### Changed

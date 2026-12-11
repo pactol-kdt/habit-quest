@@ -35,5 +35,16 @@ export function coerceFormValues(value: unknown): HabitFormValues | null {
     identityWhy: typeof form.identityWhy === "string" ? form.identityWhy : "",
     desiredFeeling: typeof form.desiredFeeling === "string" ? form.desiredFeeling : "",
     tinyVersion: typeof form.tinyVersion === "string" ? form.tinyVersion : "",
+    trackingKind:
+      form.trackingKind === "simple" ||
+      form.trackingKind === "quantity" ||
+      form.trackingKind === "counter" ||
+      form.trackingKind === "duration"
+        ? form.trackingKind
+        : undefined,
+    trackingFull: typeof form.trackingFull === "string" ? form.trackingFull : undefined,
+    trackingMinimum: typeof form.trackingMinimum === "string" ? form.trackingMinimum : undefined,
+    trackingUnit: typeof form.trackingUnit === "string" ? form.trackingUnit : undefined,
+    trackingStep: typeof form.trackingStep === "string" ? form.trackingStep : undefined,
   };
 }

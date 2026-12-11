@@ -20,7 +20,7 @@ import type {
   PullSaveResult,
   PushSaveResult,
 } from "~/lib/v1/sync";
-import type { HabitFormValues, HabitQuestData, ShopCategory, UserSettings, CompletionReflectionRecord, HabitCompletion, StarterHabitKey } from "~/types/habitquest";
+import type { HabitFormValues, HabitQuestData, ShopCategory, UserSettings, CompletionReflectionRecord, HabitCompletion, HabitDayProgress, HabitTimerSession, StarterHabitKey } from "~/types/habitquest";
 import { asCommand, v1Request } from "~/lib/v1/client";
 
 export async function signInRequest(email: string, password: string): Promise<AuthCommandResult> {
@@ -93,6 +93,14 @@ export async function changePasswordRequest(
   return { ok: true, user: result.data.user };
 }
 
+function clientTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function completeHabitRequest(
   habitId: string,
   dateKey: string,
@@ -100,7 +108,7 @@ export async function completeHabitRequest(
 ): Promise<HabitActionResult> {
   return asCommand<HabitActionResult>(
     await v1Request(`/habits/${encodeURIComponent(habitId)}/complete`, {
-      json: { dateKey, ...(minimum ? { minimum: true } : {}) },
+      json: { dateKey, timeZone: clientTimeZone(), ...(minimum ? { minimum: true } : {}) },
     }),
   );
 }
@@ -115,8 +123,66 @@ export async function completeHabitsRequest(
       json: {
         habitIds,
         dateKey,
+        timeZone: clientTimeZone(),
         ...(minimumHabitIds.length ? { minimumHabitIds } : {}),
       },
+    }),
+  );
+}
+
+export type MeasuredSyncResult =
+  | { status: "ok"; dayProgress: HabitDayProgress[]; activeTimer: HabitTimerSession | null }
+  | { status: "unauthenticated" }
+  | { status: "error"; error: string; retryable: boolean };
+
+function measuredResult(
+  result: Awaited<ReturnType<typeof v1Request>>,
+): MeasuredSyncResult {
+  if (result.status === 401) {
+    return { status: "unauthenticated" };
+  }
+  if (!result.ok) {
+    return {
+      status: "error",
+      error: result.error,
+      retryable: result.status === 0 || result.status >= 500,
+    };
+  }
+  const progress = result.data.dayProgress;
+  const timer = result.data.activeTimer;
+  return {
+    status: "ok",
+    dayProgress: Array.isArray(progress) ? (progress as HabitDayProgress[]) : [],
+    activeTimer: timer && typeof timer === "object" ? (timer as HabitTimerSession) : null,
+  };
+}
+
+export async function progressHabitRequest(
+  habitId: string,
+  body: Record<string, unknown>,
+): Promise<MeasuredSyncResult> {
+  return measuredResult(
+    await v1Request(`/habits/${encodeURIComponent(habitId)}/progress`, {
+      json: { ...body, timeZone: clientTimeZone() },
+    }),
+  );
+}
+
+export async function upgradeHabitRequest(habitId: string, dateKey: string): Promise<MeasuredSyncResult> {
+  return measuredResult(
+    await v1Request(`/habits/${encodeURIComponent(habitId)}/upgrade`, {
+      json: { dateKey, timeZone: clientTimeZone() },
+    }),
+  );
+}
+
+export async function timerHabitRequest(
+  habitId: string,
+  body: Record<string, unknown>,
+): Promise<MeasuredSyncResult> {
+  return measuredResult(
+    await v1Request(`/habits/${encodeURIComponent(habitId)}/timer`, {
+      json: { ...body, timeZone: clientTimeZone() },
     }),
   );
 }
@@ -124,7 +190,7 @@ export async function completeHabitsRequest(
 export async function uncompleteHabitRequest(habitId: string, dateKey: string): Promise<HabitActionResult> {
   return asCommand<HabitActionResult>(
     await v1Request("/habits/uncomplete", {
-      json: { habitId, dateKey },
+      json: { habitId, dateKey, timeZone: clientTimeZone() },
     }),
   );
 }

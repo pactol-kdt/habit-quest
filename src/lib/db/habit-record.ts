@@ -26,6 +26,7 @@ export function habitFromDbRow(row: HabitRow): Habit {
     pauseIntervals: Array.isArray(row.pauseIntervals) ? row.pauseIntervals : [],
     archiveIntervals: Array.isArray(row.archiveIntervals) ? row.archiveIntervals : [],
     schedulePeriods: Array.isArray(row.schedulePeriods) ? row.schedulePeriods : [],
+    trackingPeriods: Array.isArray(row.trackingPeriods) ? row.trackingPeriods : [],
   };
 }
 
@@ -51,6 +52,7 @@ export function habitToDbValues(userId: string, habit: Habit) {
     pauseIntervals: habit.pauseIntervals ?? [],
     archiveIntervals: habit.archiveIntervals ?? [],
     schedulePeriods: habit.schedulePeriods ?? [],
+    trackingPeriods: habit.trackingPeriods ?? [],
     createdAt: habit.createdAt,
     updatedAt: habit.updatedAt,
   };
@@ -77,6 +79,7 @@ export function habitToDbUpdate(habit: Habit) {
     pauseIntervals: values.pauseIntervals,
     archiveIntervals: values.archiveIntervals,
     schedulePeriods: values.schedulePeriods,
+    trackingPeriods: values.trackingPeriods,
     updatedAt: values.updatedAt,
   };
 }

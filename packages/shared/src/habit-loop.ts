@@ -3,6 +3,7 @@ import {
   normalizePauseIntervals,
   normalizeSchedulePeriods,
 } from "./habit-lifecycle";
+import { normalizeTrackingPeriods } from "./habit-tracking";
 import type { Habit, HabitFormValues } from "./types";
 
 export const EMPTY_HABIT_LOOP_FIELDS = {
@@ -85,6 +86,7 @@ export function normalizeHabitRecord(habit: Partial<Habit> & Pick<Habit, "id" | 
     pauseIntervals: normalizePauseIntervals(habit.pauseIntervals),
     archiveIntervals: normalizeArchiveIntervals(habit.archiveIntervals),
     schedulePeriods: normalizeSchedulePeriods(habit.schedulePeriods),
+    trackingPeriods: normalizeTrackingPeriods(habit.trackingPeriods),
   };
 }
 

@@ -14,6 +14,7 @@ import {
   equippedCosmetics,
   expHistory,
   habitCompletions,
+  habitDayProgress,
   habits,
   habitquestSaves,
   ownedShopItems,
@@ -120,6 +121,7 @@ export async function loadNormalizedSave(
     rewardRows,
     questRows,
     seasonRows,
+    progressActivityRows,
   ] = await Promise.all([
     database.select().from(habits).where(eq(habits.userId, userId)),
     database.select().from(habitCompletions).where(eq(habitCompletions.userId, userId)),
@@ -136,6 +138,7 @@ export async function loadNormalizedSave(
     database.select().from(rewardSystems).where(eq(rewardSystems.userId, userId)).limit(1),
     database.select().from(userQuestArcs).where(eq(userQuestArcs.userId, userId)),
     database.select().from(seasonPasses).where(eq(seasonPasses.userId, userId)).limit(1),
+    database.select().from(habitDayProgress).where(eq(habitDayProgress.userId, userId)),
   ]);
 
   const ownedIds = new Set(ownedRows.map((row) => row.itemId));
@@ -148,6 +151,17 @@ export async function loadNormalizedSave(
   const partial = {
     version: meta.version,
     habits: habitRows.map((row) => habitFromDbRow(row)),
+    dayProgress: progressActivityRows.map((row) => ({
+      id: row.id,
+      habitId: row.habitId,
+      date: row.date,
+      amount: row.amount,
+      trackingPeriodId: row.trackingPeriodId,
+      revision: row.revision,
+      operationIds: Array.isArray(row.operationIds) ? row.operationIds : [],
+      updatedAt: row.updatedAt,
+    })),
+    activeTimer: meta.activeTimer ?? null,
     completions: completionRows.map((row) => completionFromRow(row)),
     wallet: walletRows[0]
       ? {
@@ -315,6 +329,7 @@ export async function replaceNormalizedSave(
 
   await database.transaction(async (tx) => {
   await tx.delete(habitCompletions).where(eq(habitCompletions.userId, userId));
+  await tx.delete(habitDayProgress).where(eq(habitDayProgress.userId, userId));
   await tx.delete(expHistory).where(eq(expHistory.userId, userId));
   await tx.delete(ownedShopItems).where(eq(ownedShopItems.userId, userId));
   await tx.delete(userAchievements).where(eq(userAchievements.userId, userId));
@@ -499,10 +514,27 @@ export async function replaceNormalizedSave(
     claimedLevels: normalized.seasonPass.claimedLevels,
   });
 
+  if (normalized.dayProgress?.length) {
+    await tx.insert(habitDayProgress).values(
+      normalized.dayProgress.map((entry) => ({
+        id: entry.id,
+        userId,
+        habitId: entry.habitId,
+        date: entry.date,
+        amount: entry.amount,
+        trackingPeriodId: entry.trackingPeriodId,
+        revision: entry.revision,
+        operationIds: entry.operationIds,
+        updatedAt: entry.updatedAt,
+      })),
+    );
+  }
+
   await tx.insert(saveMeta).values({
     userId,
     version: SAVE_VERSION,
     updatedAt,
+    activeTimer: normalized.activeTimer ?? null,
   });
 
   // Drop legacy blob once rows are authoritative.

@@ -38,7 +38,7 @@ function needsSsl(connectionString: string) {
   }
 }
 
-const SCHEMA_REVISION = 15;
+const SCHEMA_REVISION = 16;
 
 type GlobalDb = {
   habitquestPgPool?: Pool;
@@ -129,6 +129,7 @@ const DDL = [
     pause_intervals JSONB NOT NULL DEFAULT '[]',
     archive_intervals JSONB NOT NULL DEFAULT '[]',
     schedule_periods JSONB NOT NULL DEFAULT '[]',
+    tracking_periods JSONB NOT NULL DEFAULT '[]',
     created_at VARCHAR(40) NOT NULL,
     updated_at VARCHAR(40) NOT NULL
   )`,
@@ -608,6 +609,29 @@ async function runMigrations(database: ReturnType<typeof createDrizzle>) {
       // Index already exists via table UNIQUE constraint.
     }
 
+    if (!(await columnExists(client, "habits", "tracking_periods"))) {
+      await client.query(
+        `ALTER TABLE habits ADD COLUMN tracking_periods JSONB NOT NULL DEFAULT '[]'`,
+      );
+    }
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS habit_day_progress (
+        id VARCHAR(64) PRIMARY KEY NOT NULL,
+        user_id VARCHAR(36) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        habit_id VARCHAR(64) NOT NULL,
+        date VARCHAR(10) NOT NULL,
+        amount INTEGER NOT NULL,
+        tracking_period_id VARCHAR(64) NOT NULL,
+        revision INTEGER NOT NULL,
+        operation_ids JSONB NOT NULL DEFAULT '[]',
+        updated_at VARCHAR(40) NOT NULL,
+        UNIQUE (user_id, habit_id, date)
+      )
+    `);
+    if (!(await columnExists(client, "save_meta", "active_timer"))) {
+      await client.query(`ALTER TABLE save_meta ADD COLUMN active_timer JSONB`);
+    }
+
     await client.query(AUTH_RATE_BUCKETS_SQL);
   } finally {
     client.release();
@@ -618,7 +642,7 @@ async function runMigrations(database: ReturnType<typeof createDrizzle>) {
 }
 
 /**
- * Applies schema revision 15 before a query borrows a client.
+ * Applies schema revision 16 before a query borrows a client.
  * Migration connects on its own and releases that client before this function
  * connects, so it does not call withPgClient again. Concurrent callers share
  * one migration promise. A failed migration clears the promise and the next
