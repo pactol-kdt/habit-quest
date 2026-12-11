@@ -25,6 +25,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "A timer uses the timezone where it was started. Midnight stays put when the server clock is in another zone.",
       "Signed-in habit saves keep quantity, count, and duration targets.",
       "A finish or a progress change is only accepted for today in your timezone.",
+      "Mastery, Calendar, and Details stay on one line, including on a narrow screen.",
     ],
   },
   {

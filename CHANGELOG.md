@@ -9,6 +9,7 @@
 - Duration timers store the IANA timezone where they started and cap elapsed time at that zone's next midnight. A server in another timezone no longer moves the cap. Spring-forward and fall-back are measured from the UTC timestamp, not the wall-clock label.
 - Creating or editing a habit while signed in keeps the tracking type, target, minimum, unit, and step. Those fields were dropped before the save was written.
 - Authenticated progress, finish, undo, and timer requests are accepted only for today on the server, or today in the timezone sent with the request.
+- The Mastery, Calendar, and Details tabs stay on one line. On a narrow screen all three remain visible. The habit dialog keeps its earlier height and type.
 
 ## 0.20.0 - Advanced habit tracking
 
