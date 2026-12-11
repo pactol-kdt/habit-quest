@@ -25,11 +25,55 @@ export type OccurrenceKind =
   | "unknown"
   | "upcoming";
 
+/**
+ * Safety stop for a corrupt created-at date. About 328 years of daily checks.
+ * Not a product cap on real habit history.
+ */
+export const HABIT_HISTORY_WALK_LIMIT = 120_000;
+
+export type HabitDayContext =
+  | "future"
+  | "before-habit"
+  | "archived"
+  | "paused"
+  | "unknown"
+  | "unscheduled"
+  | "scheduled";
+
+export type HabitDayFinish = "full" | "minimum" | null;
+
+export type HabitDaySummary =
+  | "future"
+  | "before-habit"
+  | "full"
+  | "minimum"
+  | "full-unverified"
+  | "minimum-unverified"
+  | "missed"
+  | "unscheduled"
+  | "paused"
+  | "archived"
+  | "unknown"
+  | "today-pending";
+
+export interface HabitDayFacts {
+  date: string;
+  /** Finish evidence, kept even when the schedule for that day is unknown or inactive. */
+  finish: HabitDayFinish;
+  /** Lifecycle and schedule context. Independent of whether a finish exists. */
+  context: HabitDayContext;
+  /** Verified individual-streak step. Unknown history breaks. Inactive days skip. */
+  streak: "count" | "break" | "skip";
+  /** Consistency bucket. Paused, archived, unknown, and unscheduled days are excluded. */
+  consistency: "completed" | "missed" | "exclude";
+  summary: HabitDaySummary;
+}
+
 function lifecycleId(prefix: string) {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
 }
 
-function weekday(date: string) {
+export function dateKeyWeekday(date: string) {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(year!, (month ?? 1) - 1, day ?? 1).getDay();
 }
@@ -199,9 +243,9 @@ export function matchesRecurrence(
   if (recurrence === "daily") {
     return true;
   }
-  const day = weekday(date);
+  const day = dateKeyWeekday(date);
   if (recurrence === "weekly") {
-    const weeklyDay = customDays.length ? customDays[0]! : weekday(dateKeyOf(habit.createdAt));
+    const weeklyDay = customDays.length ? customDays[0]! : dateKeyWeekday(dateKeyOf(habit.createdAt));
     return day === weeklyDay;
   }
   return customDays.includes(day);
@@ -249,54 +293,225 @@ export function shiftDateKey(dateKey: string, days: number) {
 }
 
 /**
- * Individual habit streak over known scheduled days.
- * Paused, archived, and not-scheduled days are skipped.
- * Unknown days end the run so a missing history cannot bridge a streak.
- * Full and minimum finishes both count. Global streaks are unchanged.
+ * One completion per calendar date. A full finish wins when the same date
+ * was also stored as a minimum finish. Records without `minimum: true`
+ * are full finishes, including older saves that omit the field.
+ */
+export function indexHabitCompletions(completions: HabitCompletion[], habitId: string) {
+  const byDate = new Map<string, HabitCompletion>();
+  for (const entry of completions) {
+    if (!entry || entry.habitId !== habitId || !isDateKey(entry.date)) {
+      continue;
+    }
+    const existing = byDate.get(entry.date);
+    if (!existing || (existing.minimum === true && entry.minimum !== true)) {
+      byDate.set(entry.date, entry);
+    }
+  }
+  return byDate;
+}
+
+export function inclusiveDateSpan(start: string, end: string) {
+  if (!isDateKey(start) || !isDateKey(end) || start > end) {
+    return null;
+  }
+  const [startYear, startMonth, startDay] = start.split("-").map(Number);
+  const [endYear, endMonth, endDay] = end.split("-").map(Number);
+  const ms =
+    Date.UTC(endYear!, (endMonth ?? 1) - 1, endDay ?? 1) -
+    Date.UTC(startYear!, (startMonth ?? 1) - 1, startDay ?? 1);
+  if (!Number.isFinite(ms)) {
+    return null;
+  }
+  return Math.round(ms / 86_400_000) + 1;
+}
+
+/**
+ * Classifies one local date for mastery, streaks, consistency, and the calendar.
+ * A finish is reported even when the schedule is unknown or the habit was inactive.
+ * Future dates are never misses. Today stays open until it is finished or the day ends.
+ */
+export function describeHabitDay(
+  habit: Habit,
+  date: string,
+  completion: HabitCompletion | null,
+  today: string,
+): HabitDayFacts {
+  const finish: HabitDayFinish = completion ? (completion.minimum === true ? "minimum" : "full") : null;
+  if (!isDateKey(date) || !isDateKey(today)) {
+    return {
+      date,
+      finish,
+      context: "unknown",
+      streak: "break",
+      consistency: "exclude",
+      summary: "unknown",
+    };
+  }
+  if (date > today) {
+    return {
+      date,
+      finish,
+      context: isArchivedOnDate(habit, date) ? "archived" : "future",
+      streak: "skip",
+      consistency: "exclude",
+      summary: "future",
+    };
+  }
+
+  const created = dateKeyOf(habit.createdAt);
+  if (isDateKey(created) && date < created) {
+    return {
+      date,
+      finish,
+      context: "before-habit",
+      streak: "skip",
+      consistency: "exclude",
+      summary: finish === "full" ? "full-unverified" : finish === "minimum" ? "minimum-unverified" : "before-habit",
+    };
+  }
+
+  const archived = isArchivedOnDate(habit, date);
+  const paused = !archived && isPausedOnDate(habit, date);
+  const schedule = scheduleForDate(habit, date);
+  const recorded = schedule.certainty === "recorded";
+  const scheduled =
+    recorded && matchesRecurrence(habit, date, schedule.recurrence, schedule.customDays);
+  const context: HabitDayContext = archived
+    ? "archived"
+    : paused
+      ? "paused"
+      : !recorded
+        ? "unknown"
+        : scheduled
+          ? "scheduled"
+          : "unscheduled";
+
+  const kind = occurrenceOnDate(habit, date, completion, today);
+  let streak: HabitDayFacts["streak"];
+  if (kind === "completed-full" || kind === "completed-minimum") {
+    if (!recorded) {
+      streak = "break";
+    } else if (!scheduled) {
+      streak = "skip";
+    } else {
+      streak = "count";
+    }
+  } else if (kind === "missed" || kind === "unknown") {
+    streak = "break";
+  } else {
+    streak = "skip";
+  }
+
+  const consistency: HabitDayFacts["consistency"] =
+    context === "scheduled" && finish
+      ? "completed"
+      : context === "scheduled" && !finish && date < today
+        ? "missed"
+        : "exclude";
+
+  let summary: HabitDaySummary;
+  if (context === "scheduled" && !finish && date === today) {
+    summary = "today-pending";
+  } else if (finish && context === "scheduled") {
+    summary = finish;
+  } else if (finish) {
+    summary = finish === "minimum" ? "minimum-unverified" : "full-unverified";
+  } else if (context === "scheduled") {
+    summary = "missed";
+  } else if (
+    context === "archived" ||
+    context === "paused" ||
+    context === "unknown" ||
+    context === "unscheduled" ||
+    context === "future" ||
+    context === "before-habit"
+  ) {
+    summary = context;
+  } else {
+    summary = "unknown";
+  }
+
+  return { date, finish, context, streak, consistency, summary };
+}
+
+function recordedStreakStart(habit: Habit, today: string) {
+  let earliest: string | null = null;
+  for (const period of habit.schedulePeriods ?? []) {
+    if (period.certainty !== "recorded" || !isDateKey(period.effectiveFrom)) {
+      continue;
+    }
+    if (!earliest || period.effectiveFrom < earliest) {
+      earliest = period.effectiveFrom;
+    }
+  }
+  if (!earliest) {
+    return null;
+  }
+  const created = dateKeyOf(habit.createdAt);
+  const start = isDateKey(created) && created > earliest ? created : earliest;
+  if (!isDateKey(start) || start > today) {
+    return null;
+  }
+  const span = inclusiveDateSpan(start, today);
+  if (span !== null && span > HABIT_HISTORY_WALK_LIMIT) {
+    return shiftDateKey(today, -(HABIT_HISTORY_WALK_LIMIT - 1));
+  }
+  return start;
+}
+
+/**
+ * Verified individual streak over recorded scheduled occurrences.
+ * Full and minimum finishes both count. Paused, archived, and unscheduled days are skipped.
+ * Unknown schedule days stop the run, even when a finish was recorded there.
+ * Today does not break the streak while it is still open. The calendar streak is unchanged.
  */
 export function individualHabitStreak(
   habit: Habit,
   completions: HabitCompletion[],
   today: string,
 ) {
-  const byDate = new Map(
-    completions.filter((entry) => entry.habitId === habit.id).map((entry) => [entry.date, entry]),
-  );
-  const start = dateKeyOf(habit.createdAt);
-  const dates: string[] = [];
-  for (let date = start; date <= today; date = shiftDateKey(date, 1)) {
-    dates.push(date);
-    if (dates.length > 800) {
-      break;
-    }
+  if (!isDateKey(today)) {
+    return { current: 0, best: 0 };
   }
+  const start = recordedStreakStart(habit, today);
+  if (!start) {
+    return { current: 0, best: 0 };
+  }
+  const byDate = indexHabitCompletions(completions, habit.id);
 
   let best = 0;
   let running = 0;
-  for (const date of dates) {
-    const kind = occurrenceOnDate(habit, date, byDate.get(date) ?? null, today);
-    if (kind === "completed-full" || kind === "completed-minimum") {
+  let guard = 0;
+  for (let date = start; date <= today && guard < HABIT_HISTORY_WALK_LIMIT; guard += 1) {
+    const effect = describeHabitDay(habit, date, byDate.get(date) ?? null, today).streak;
+    if (effect === "count") {
       running += 1;
       best = Math.max(best, running);
-      continue;
-    }
-    if (kind === "missed" || kind === "unknown") {
+    } else if (effect === "break") {
       running = 0;
     }
+    const next = shiftDateKey(date, 1);
+    if (next <= date) {
+      break;
+    }
+    date = next;
   }
 
   let current = 0;
-  for (let index = dates.length - 1; index >= 0; index -= 1) {
-    const date = dates[index]!;
-    const kind = occurrenceOnDate(habit, date, byDate.get(date) ?? null, today);
-    if (kind === "upcoming" || kind === "paused" || kind === "archived" || kind === "not-scheduled") {
-      continue;
-    }
-    if (kind === "completed-full" || kind === "completed-minimum") {
+  guard = 0;
+  for (let date = today; date >= start && guard < HABIT_HISTORY_WALK_LIMIT; guard += 1) {
+    const effect = describeHabitDay(habit, date, byDate.get(date) ?? null, today).streak;
+    if (effect === "count") {
       current += 1;
-      continue;
+    } else if (effect === "break") {
+      break;
     }
-    break;
+    const previous = shiftDateKey(date, -1);
+    if (previous >= date) {
+      break;
+    }
+    date = previous;
   }
 
   return { current, best };

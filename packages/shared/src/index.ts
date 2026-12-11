@@ -14,6 +14,7 @@ export * from "./shop-mutations";
 export * from "./reward-claim-mutations";
 export * from "./challenge-payout";
 export * from "./habit-lifecycle";
+export * from "./habit-mastery";
 export * from "./claimables";
 export * from "./catalog";
 export * from "./seed";

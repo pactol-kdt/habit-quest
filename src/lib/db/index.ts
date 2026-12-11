@@ -617,7 +617,15 @@ async function runMigrations(database: ReturnType<typeof createDrizzle>) {
   await ensureCatalogSeeded(database);
 }
 
+/**
+ * Applies schema revision 15 before a query borrows a client.
+ * Migration connects on its own and releases that client before this function
+ * connects, so it does not call withPgClient again. Concurrent callers share
+ * one migration promise. A failed migration clears the promise and the next
+ * call can retry. After success, later calls skip the schema check.
+ */
 export async function withPgClient<T>(fn: (client: import("pg").PoolClient) => Promise<T>) {
+  await ensureDatabase();
   const client = await getPool().connect();
   try {
     return await fn(client);

@@ -1,6 +1,6 @@
 {
   "name": "frontend",
-  "version": "0.18.1",
+  "version": "0.19.1",
   "private": true,
   "workspaces": ["packages/*"],
   "scripts": {
@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit --pretty false",
-    "test": "npx --yes tsx --test packages/shared/src/utils.test.ts packages/shared/src/habit-loop.test.ts packages/shared/src/habit-loop-actions.test.ts packages/shared/src/starter-habits.test.ts packages/shared/src/economy-balance.test.ts packages/shared/src/shop-mutations.test.ts packages/shared/src/save-integrity.test.ts packages/shared/src/day-settlement.test.ts packages/shared/src/rewards.test.ts packages/shared/src/pet.test.ts src/lib/habitquest/focused-api.test.ts src/lib/habitquest/game-patch.test.ts src/lib/habitquest/reminders.test.ts src/lib/habitquest/cosmetic-source.test.ts src/lib/habitquest/guest-handoff.test.ts src/lib/habitquest/changelog.test.ts src/lib/v1/http.test.ts src/lib/v1/friend-rules.test.ts src/lib/auth/opaque-token.test.ts packages/shared/src/challenge-payout.test.ts packages/shared/src/habit-lifecycle.test.ts src/lib/auth/rate-limit.test.ts src/lib/auth/security-boundaries.test.ts src/lib/db/foundation-db.test.ts"
+    "test": "npx --yes tsx --test packages/shared/src/utils.test.ts packages/shared/src/habit-loop.test.ts packages/shared/src/habit-loop-actions.test.ts packages/shared/src/starter-habits.test.ts packages/shared/src/economy-balance.test.ts packages/shared/src/shop-mutations.test.ts packages/shared/src/save-integrity.test.ts packages/shared/src/day-settlement.test.ts packages/shared/src/rewards.test.ts packages/shared/src/pet.test.ts src/lib/habitquest/focused-api.test.ts src/lib/habitquest/game-patch.test.ts src/lib/habitquest/reminders.test.ts src/lib/habitquest/cosmetic-source.test.ts src/lib/habitquest/guest-handoff.test.ts src/lib/habitquest/changelog.test.ts src/lib/v1/http.test.ts src/lib/v1/friend-rules.test.ts src/lib/auth/opaque-token.test.ts packages/shared/src/challenge-payout.test.ts packages/shared/src/habit-lifecycle.test.ts packages/shared/src/habit-mastery.test.ts src/lib/auth/rate-limit.test.ts src/lib/auth/security-boundaries.test.ts src/lib/db/foundation-db.test.ts"
   },
   "dependencies": {
     "@habitquest/shared": "*",

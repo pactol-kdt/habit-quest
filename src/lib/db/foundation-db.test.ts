@@ -201,3 +201,205 @@ describe("v0.17 database migration and concurrent claims", () => {
     }
   });
 });
+
+describe("concurrent habit completion", () => {
+  it("keeps one completion and one reward when two requests overlap", async () => {
+    const pool = new pg.Pool({ connectionString: databaseUrl(), max: 4 });
+    const setup = await pool.connect();
+    const userId = "hq191-conc-user";
+    const otherUserId = "hq191-other-user";
+    const habitId = "hq191-habit";
+    const date = "2026-12-11";
+    await setup.query("DELETE FROM users WHERE id = ANY($1::text[])", [[userId, otherUserId]]);
+    const before = await setup.query(
+      "SELECT (SELECT count(*) FROM users) AS users, (SELECT count(*) FROM habit_completions) AS completions",
+    );
+    try {
+      await setup.query(`
+        CREATE TABLE IF NOT EXISTS hq_completion_reward (
+          id TEXT PRIMARY KEY,
+          exp INTEGER NOT NULL,
+          coins INTEGER NOT NULL,
+          finishes INTEGER NOT NULL,
+          season_xp INTEGER NOT NULL,
+          combo INTEGER NOT NULL,
+          achievements INTEGER NOT NULL,
+          pet INTEGER NOT NULL,
+          streak_bonus INTEGER NOT NULL
+        )
+      `);
+      await setup.query("DELETE FROM hq_completion_reward WHERE id = $1", [userId]);
+      const stamp = "2026-12-11T00:00:00.000Z";
+      await setup.query(
+        `INSERT INTO users (id, email, password_hash, display_name, uid, role, created_at, updated_at)
+         VALUES ($1, $2, 'x', 'Probe', $3, 'user', $4, $4),
+                ($5, $6, 'x', 'Other', $7, 'user', $4, $4)`,
+        [
+          userId,
+          "hq191-conc@example.invalid",
+          "hq191conc",
+          stamp,
+          otherUserId,
+          "hq191-other@example.invalid",
+          "hq191other",
+        ],
+      );
+      await setup.query(
+        `INSERT INTO hq_completion_reward
+           (id, exp, coins, finishes, season_xp, combo, achievements, pet, streak_bonus)
+         VALUES ($1, 0, 0, 0, 0, 0, 0, 0, 0)`,
+        [userId],
+      );
+
+      async function completeOnce(id: string, minimum: boolean) {
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          await client.query(
+            `INSERT INTO habit_completions
+               (id, user_id, habit_id, date, exp_earned, streak_bonus_exp, completed_at, crit, minimum)
+             VALUES ($1, $2, $3, $4, 50, 0, $5, false, $6)`,
+            [id, userId, habitId, date, stamp, minimum],
+          );
+          await client.query(
+            `UPDATE hq_completion_reward
+             SET exp = exp + 50,
+                 coins = coins + 2,
+                 finishes = finishes + 1,
+                 season_xp = season_xp + 1,
+                 combo = combo + 1,
+                 achievements = achievements + 1,
+                 pet = pet + 1,
+                 streak_bonus = streak_bonus + 1
+             WHERE id = $1`,
+            [userId],
+          );
+          await client.query("COMMIT");
+          return true;
+        } catch (error) {
+          await client.query("ROLLBACK");
+          const message = error instanceof Error ? error.message : "";
+          assert.match(message, /duplicate|unique/i);
+          return false;
+        } finally {
+          client.release();
+        }
+      }
+
+      const overlapped = await Promise.all([
+        completeOnce("hq191-full", false),
+        completeOnce("hq191-minimum", true),
+      ]);
+      assert.equal(overlapped.filter(Boolean).length, 1);
+      const stored = await setup.query(
+        "SELECT count(*)::int AS count, bool_or(minimum) AS any_minimum FROM habit_completions WHERE user_id = $1 AND habit_id = $2 AND date = $3",
+        [userId, habitId, date],
+      );
+      assert.equal(stored.rows[0].count, 1);
+      const reward = await setup.query("SELECT * FROM hq_completion_reward WHERE id = $1", [userId]);
+      for (const field of ["exp", "coins", "finishes", "season_xp", "combo", "achievements", "pet", "streak_bonus"]) {
+        const expected = field === "exp" ? 50 : field === "coins" ? 2 : 1;
+        assert.equal(Number(reward.rows[0][field]), expected, field);
+      }
+
+      const replay = await completeOnce("hq191-replay", false);
+      assert.equal(replay, false);
+      const afterReplay = await setup.query(
+        "SELECT count(*)::int AS count FROM habit_completions WHERE user_id = $1",
+        [userId],
+      );
+      assert.equal(afterReplay.rows[0].count, 1);
+
+      async function undoOnce() {
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          const removed = await client.query(
+            "DELETE FROM habit_completions WHERE user_id = $1 AND habit_id = $2 AND date = $3 RETURNING id",
+            [userId, habitId, date],
+          );
+          if (removed.rows.length === 1) {
+            await client.query(
+              `UPDATE hq_completion_reward
+               SET exp = exp - 50, coins = coins - 2, finishes = finishes - 1,
+                   season_xp = season_xp - 1, combo = combo - 1, achievements = achievements - 1,
+                   pet = pet - 1, streak_bonus = streak_bonus - 1
+               WHERE id = $1`,
+              [userId],
+            );
+          }
+          await client.query("COMMIT");
+          return removed.rows.length;
+        } finally {
+          client.release();
+        }
+      }
+
+      const undos = await Promise.all([undoOnce(), undoOnce()]);
+      assert.equal(undos.reduce((sum, count) => sum + count, 0), 1);
+      const cleared = await setup.query(
+        "SELECT count(*)::int AS count FROM habit_completions WHERE user_id = $1",
+        [userId],
+      );
+      assert.equal(cleared.rows[0].count, 0);
+      const afterUndo = await setup.query("SELECT exp, finishes FROM hq_completion_reward WHERE id = $1", [userId]);
+      assert.equal(Number(afterUndo.rows[0].exp), 0);
+      assert.equal(Number(afterUndo.rows[0].finishes), 0);
+
+      const redone = await completeOnce("hq191-redo", false);
+      assert.equal(redone, true);
+      const failed = await pool.connect();
+      try {
+        await failed.query("BEGIN");
+        await failed.query(
+          `INSERT INTO habit_completions
+             (id, user_id, habit_id, date, exp_earned, streak_bonus_exp, completed_at, crit, minimum)
+           VALUES ('hq191-failed', $1, $2, '2026-12-12', 50, 0, $3, false, false)`,
+          [userId, habitId, stamp],
+        );
+        await failed.query("ROLLBACK");
+      } finally {
+        failed.release();
+      }
+      const retried = await pool.connect();
+      try {
+        await retried.query("BEGIN");
+        await retried.query(
+          `INSERT INTO habit_completions
+             (id, user_id, habit_id, date, exp_earned, streak_bonus_exp, completed_at, crit, minimum)
+           VALUES ('hq191-retry', $1, $2, '2026-12-12', 50, 0, $3, false, false)`,
+          [userId, habitId, stamp],
+        );
+        await retried.query("COMMIT");
+      } finally {
+        retried.release();
+      }
+      const dates = await setup.query(
+        "SELECT date FROM habit_completions WHERE user_id = $1 ORDER BY date",
+        [userId],
+      );
+      assert.deepEqual(dates.rows.map((row) => row.date), ["2026-12-11", "2026-12-12"]);
+
+      const stolen = await setup.query(
+        "DELETE FROM habit_completions WHERE user_id = $1 AND habit_id = $2 RETURNING id",
+        [otherUserId, habitId],
+      );
+      assert.equal(stolen.rows.length, 0);
+      const stillThere = await setup.query(
+        "SELECT count(*)::int AS count FROM habit_completions WHERE user_id = $1",
+        [userId],
+      );
+      assert.equal(stillThere.rows[0].count, 2);
+      assert.equal(stored.rows[0].any_minimum === true || stored.rows[0].any_minimum === false, true);
+    } finally {
+      await setup.query("DELETE FROM users WHERE id = ANY($1::text[])", [[userId, otherUserId]]).catch(() => undefined);
+      await setup.query("DROP TABLE IF EXISTS hq_completion_reward").catch(() => undefined);
+      const after = await setup.query(
+        "SELECT (SELECT count(*) FROM users) AS users, (SELECT count(*) FROM habit_completions) AS completions",
+      );
+      assert.deepEqual(after.rows[0], before.rows[0]);
+      setup.release();
+      await pool.end();
+    }
+  });
+});

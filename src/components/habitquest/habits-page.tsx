@@ -217,6 +217,7 @@ export function HabitsPage() {
           onRestore={restoreHabit}
           onPause={pauseHabit}
           onResume={resumeHabit}
+          showMastery
         />
       </GlassCard>
 

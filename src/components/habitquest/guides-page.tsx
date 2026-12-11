@@ -38,11 +38,23 @@ const GUIDE_SECTIONS = [
   },
   {
     title: "Pause",
-    body: "Open a habit in Habits and pause it until a date, or until you resume it. The date you pick is the day it starts again. While paused it leaves Today and reminders, and it does not earn a finish. History stays. A pause does not keep the calendar streak alive.",
+    body: "Open a habit in Habits and pause it until a date, or until you resume it. The date you pick is the day it starts again. While paused it leaves Today and reminders, and it does not earn a finish. History and mastery stay. A pause does not keep the calendar streak alive, and a paused day does not break that habit's own streak.",
   },
   {
     title: "Archive",
-    body: "Archive a habit in Habits when you want it out of Today without losing it. It stops future reminders. Open Archived to restore it. Past finishes, coins, level progress, and Kip stay.",
+    body: "Archive a habit in Habits when you want it out of Today without losing it. It stops future reminders. Open Archived to restore it. Past finishes, mastery, coins, level progress, and Kip stay. Restoring continues the same habit.",
+  },
+  {
+    title: "Habit mastery",
+    body: "Open a habit in Habits to see its rank, level, and lifetime mastery EXP. A full finish adds 10. A minimum finish adds 5. Difficulty, bonus rolls, coins, level progress, and how often the habit is scheduled do not change that. A daily habit can reach Apprentice in about 10 full finishes and Legend in about 689. A weekly habit takes more finishes only because each week has one of them. Mastery level is practice. Consistency is how closely you followed the schedule you chose. Ranks are Novice, Apprentice, Adept, Expert, Master, Grandmaster, and Legend. Levels keep rising after Legend. Milestones are notes. They do not pay coins or level progress, and undoing a finish can move one back.",
+  },
+  {
+    title: "Habit streak",
+    body: "Each habit has its own streak: scheduled days finished in a row. A full finish and a minimum finish both count. A missed scheduled day breaks it. Paused, archived, and off days are skipped. A day with no saved schedule stops the verified streak, even if a finish is recorded there. Today does not break it until the day ends. This is not the streak on Today. A streak freeze protects only that streak.",
+  },
+  {
+    title: "Consistency",
+    body: "Consistency is scheduled finishes divided by scheduled finishes plus misses. The 30-day range is today and the 29 days before it. The 90-day range is today and the 89 days before it. Both include today. An unfinished today waits until you finish or the day ends. Paused, archived, unscheduled, and unknown days stay out of the percentage. If a range has no scheduled days on record, it says there is not enough history. Lifetime finishes still count those days toward mastery. The calendar shows a recorded finish even when the schedule for that day is unknown.",
   },
   {
     title: "Streaks & freezes",

@@ -1,19 +1,26 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useIsClient } from "~/hooks/use-is-client";
 import { createPortal } from "react-dom";
 import { ConfirmDialog } from "~/components/habitquest/confirm-dialog";
+import { HabitHistoryCalendar, HabitMasteryView, masteryRankColor } from "~/components/habitquest/habit-mastery-panel";
 import { useDialogA11y } from "~/hooks/use-dialog-a11y";
 import { CLEARED_TODAY_LABEL, DIFFICULTY_LABELS } from "~/lib/habitquest/constants";
-import { describeRecurrence, formatNumber, getDifficultyExp } from "~/lib/habitquest/utils";
+import { describeRecurrence, formatNumber, getDifficultyExp, getTodayDateKey } from "~/lib/habitquest/utils";
 import {
   describeHabitCue,
   describeStackFormula,
   isNextInStack,
 } from "~/lib/habitquest/habit-loop";
-import { shouldOfferReflection } from "@habitquest/shared";
+import {
+  finishCountsByHabit,
+  masteryExpFromFinishCounts,
+  masteryProgressFromExp,
+  shouldOfferReflection,
+  type MasteryRankId,
+} from "@habitquest/shared";
 import { cn } from "~/lib/ui/cn";
 import type { HabitPendingAction } from "~/store/habitquest-store";
 import type { CompletionReflection, CompletionReflectionRecord, Habit, HabitCompletion } from "~/types/habitquest";
@@ -46,6 +53,8 @@ interface HabitListProps {
   onRestore?: (habitId: string) => void;
   onPause?: (habitId: string, pauseUntil: string | null) => void;
   onResume?: (habitId: string) => void;
+  /** Compact rank and level on the Habits list. Today leaves this off. */
+  showMastery?: boolean;
 }
 
 function pendingHabitLabel(action: HabitPendingAction | undefined) {
@@ -97,8 +106,27 @@ export function HabitList({
   onRestore,
   onPause,
   onResume,
+  showMastery = false,
 }: HabitListProps) {
   const catalog = allHabits ?? habits;
+  const todayKey = dateKey || getTodayDateKey();
+  const masteryBadges = useMemo(() => {
+    const badges = new Map<string, { label: string; level: number; rankId: MasteryRankId }>();
+    if (!showMastery) {
+      return badges;
+    }
+    const counts = finishCountsByHabit(completions, todayKey);
+    for (const habit of habits) {
+      const count = counts.get(habit.id) ?? { full: 0, minimum: 0 };
+      const progress = masteryProgressFromExp(masteryExpFromFinishCounts(count.full, count.minimum));
+      badges.set(habit.id, {
+        label: progress.rank.label,
+        level: progress.level,
+        rankId: progress.rank.id,
+      });
+    }
+    return badges;
+  }, [completions, habits, showMastery, todayKey]);
   const [menuHabit, setMenuHabit] = useState<Habit | null>(null);
   const [deleteHabit, setDeleteHabit] = useState<Habit | null>(null);
   const [undoWarn, setUndoWarn] = useState<{
@@ -173,6 +201,7 @@ export function HabitList({
             (entry) => entry.habitId === habit.id && entry.date === dateKey,
           );
           const tiny = habit.tinyVersion.trim();
+          const mastery = showMastery ? masteryBadges.get(habit.id) : undefined;
 
           return (
             <motion.article
@@ -218,8 +247,17 @@ export function HabitList({
                       </span>
                     ) : null}
                   </div>
-                  {showDueBadge || pendingSync ? (
+                  {showDueBadge || pendingSync || mastery ? (
                     <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
+                      {mastery ? (
+                        <span
+                          className="max-w-full truncate text-[11px] font-semibold"
+                          style={{ color: masteryRankColor(mastery.rankId) }}
+                          title={`${mastery.label}, level ${mastery.level}`}
+                        >
+                          {mastery.label} · Lv {mastery.level}
+                        </span>
+                      ) : null}
                       {showDueBadge ? (
                         <span
                           className={cn(
@@ -332,8 +370,10 @@ export function HabitList({
       </div>
 
       <HabitDetailDialog
-        habit={menuHabit}
+        habit={menuHabit ? catalog.find((entry) => entry.id === menuHabit.id) ?? menuHabit : null}
         habits={catalog}
+        completions={completions}
+        today={todayKey}
         onClose={() => setMenuHabit(null)}
         onEdit={() => {
           if (!menuHabit) {
@@ -460,6 +500,8 @@ function tomorrowDateKey() {
 function HabitDetailDialog({
   habit,
   habits,
+  completions,
+  today,
   onClose,
   onEdit,
   onDelete,
@@ -470,6 +512,8 @@ function HabitDetailDialog({
 }: {
   habit: Habit | null;
   habits: Habit[];
+  completions: HabitCompletion[];
+  today: string;
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -480,6 +524,13 @@ function HabitDetailDialog({
 }) {
   const mounted = useIsClient();
   const [pausingId, setPausingId] = useState<string | null>(null);
+  const [section, setSection] = useState<"mastery" | "calendar" | "details">("mastery");
+  const [sectionHabitId, setSectionHabitId] = useState(habit?.id ?? null);
+  if ((habit?.id ?? null) !== sectionHabitId) {
+    setSectionHabitId(habit?.id ?? null);
+    setSection("mastery");
+    setPausingId(null);
+  }
   const pausing = habit !== null && pausingId === habit.id;
   const [resumeOn, setResumeOn] = useState(tomorrowDateKey);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -509,7 +560,7 @@ function HabitDetailDialog({
             aria-modal="true"
             aria-labelledby="habit-detail-title"
             tabIndex={-1}
-            className="glass-panel flex max-h-[85vh] w-full max-w-md flex-col rounded-t-[1.5rem] border border-white/10 outline-none sm:rounded-[1.75rem]"
+            className="glass-panel flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-[1.5rem] border border-white/10 outline-none sm:rounded-[1.75rem]"
             initial={{ y: 24, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 16, opacity: 0 }}
@@ -532,7 +583,59 @@ function HabitDetailDialog({
                 <CloseIcon />
               </button>
             </div>
-            <div className="mt-5 grid min-h-0 flex-1 gap-4 overflow-y-auto px-5 pb-4">
+            <div role="tablist" aria-label="Habit sections" className="mt-4 flex gap-1 overflow-x-auto px-5">
+              {(
+                [
+                  ["mastery", "Mastery"],
+                  ["calendar", "Calendar"],
+                  ["details", "Details"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`habit-tab-${id}`}
+                  aria-selected={section === id}
+                  aria-controls={`habit-panel-${id}`}
+                  tabIndex={section === id ? 0 : -1}
+                  onClick={() => setSection(id)}
+                  onKeyDown={(event) => {
+                    const order = ["mastery", "calendar", "details"] as const;
+                    const index = order.indexOf(section);
+                    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
+                      return;
+                    }
+                    event.preventDefault();
+                    const next = order[(index + (event.key === "ArrowRight" ? 1 : order.length - 1)) % order.length]!;
+                    setSection(next);
+                    event.currentTarget.parentElement
+                      ?.querySelector<HTMLButtonElement>(`#habit-tab-${next}`)
+                      ?.focus();
+                  }}
+                  className={cn(
+                    "min-h-11 shrink-0 rounded-full px-3 text-sm",
+                    section === id ? "bg-white/10 text-white" : "text-[var(--color-text-muted)]",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div
+              role="tabpanel"
+              id={`habit-panel-${section}`}
+              aria-labelledby={`habit-tab-${section}`}
+              className="mt-4 grid min-h-0 flex-1 gap-4 overflow-y-auto px-5 pb-4"
+            >
+              {section === "mastery" ? (
+                <HabitMasteryView habit={habit} completions={completions} today={today} />
+              ) : null}
+              {section === "calendar" ? (
+                <HabitHistoryCalendar key={habit.id} habit={habit} completions={completions} today={today} />
+              ) : null}
+              {section === "details" ? (
+              <>
               <DetailRow label="After I" value={detailValue(anchor ?? "")} />
               <DetailRow label="I will" value={habit.title} />
               <DetailRow label="Time" value={detailValue(habit.cueTime ?? "")} />
@@ -548,7 +651,7 @@ function HabitDetailDialog({
               <DetailRow label="How often" value={describeRecurrence(habit)} />
               {habit.archivedAt ? (
                 <p className="text-sm leading-6 text-[var(--color-text-muted)]">
-                  Archived. It stays off Today and stops reminders. Past finishes, coins, and level progress stay. Restoring brings it back from today.
+                  Archived. It stays off Today and stops reminders. Past finishes, mastery, coins, and level progress stay. Restoring continues this same habit.
                 </p>
               ) : habit.pausedAt ? (
                 <p className="text-sm leading-6 text-[var(--color-text-muted)]">
@@ -626,6 +729,8 @@ function HabitDetailDialog({
                     </button>
                   ) : null}
                 </div>
+              ) : null}
+              </>
               ) : null}
             </div>
             <div className="flex items-center justify-end gap-2 border-t border-white/10 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">

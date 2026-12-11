@@ -17,6 +17,29 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.19.1",
+    date: "December 11, 2026",
+    title: "Faster mastery ranks",
+    changes: [
+      "Higher ranks arrive with fewer finishes. A daily habit can reach Apprentice in about 10 full finishes and Legend in about 689. A full finish is still 10 mastery EXP, and a minimum finish is still 5.",
+      "Mastery EXP you already earned stays the same. The level and rank move up to match the new curve. Coins and level progress do not change.",
+      "Mastery level is how much you have practiced. Consistency is how closely you followed the schedule you chose. A weekly habit is not worth less.",
+      "Legend is still the highest rank. Levels keep rising after it.",
+    ],
+  },
+  {
+    version: "0.19.0",
+    date: "December 11, 2026",
+    title: "Habit mastery",
+    changes: [
+      "Each habit has its own mastery rank and level. A full finish adds 10 mastery EXP. A minimum finish adds 5. Coins and level progress stay the same.",
+      "Open a habit to see its rank, habit streak, consistency, a month calendar, and milestones.",
+      "The habit streak follows scheduled days. It is separate from the streak on Today. A streak freeze does not protect it.",
+      "Paused and archived habits keep their mastery. Days before a schedule was saved stay unknown and are not counted as misses.",
+      "Habits shows the rank and level. Today stays focused on finishing.",
+    ],
+  },
+  {
     version: "0.18.1",
     date: "December 11, 2026",
     title: "Shared limits and safer habit edits",

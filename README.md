@@ -152,6 +152,10 @@ src/
 - Auth rate limits live in `auth_rate_buckets` and are shared by every app process. `npm run typecheck` runs the TypeScript checker without emitting files.
 - Pausing or archiving a habit removes it from Today and reminders. It does not grant finishes, and it does not protect the calendar streak
 - A schedule change is recorded from that day forward. Days with no recorded schedule stay unknown and are not counted as missed
+- Habit mastery is separate from character level. Full finish `10` MXP, minimum finish `5` MXP, derived from completion records (`full * 10 + minimum * 5`). Older records without `minimum: true` count as full finishes. Undo removes that MXP. Difficulty, critical hits, combos, coins, season XP, and streak freezes do not change it
+- Mastery level `L` requires `(L - 1) * (L + 18)` cumulative MXP. Leaving level `L` costs `2 * L + 18`. v0.19.0 used `10 * L * (L - 1)` and `20 * L`; lifetime MXP was not rewritten. Ranks stay at the same levels: Novice 1 (0), Apprentice 5 (92), Adept 10 (252), Expert 20 (722), Master 30 (1,392), Grandmaster 50 (3,332), Legend 75 (6,882). A perfect daily habit reaches those ranks in about 0, 10, 26, 73, 140, 334, and 689 full finishes. Legend is the top name; levels continue. Mastery level is accumulated practice. Consistency is adherence to the chosen schedule. No schema change (revision stays 15)
+- An individual habit streak counts consecutive scheduled finishes. Missed scheduled days break it. Paused, archived, and unscheduled days are skipped. Unknown schedule days stop a verified streak. Today stays open until the day ends. It is not the calendar streak
+- Consistency is scheduled finishes / (finishes + misses). Windows include today: last 30 local dates (`today` through `today - 29`) and last 90 (`today` through `today - 89`). All history starts at the habit's creation date. An unfinished today is left out. No eligible days shows an insufficient-history state, not 0% or 100%
 
 ## What's new
 

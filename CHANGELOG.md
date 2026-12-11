@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+## 0.19.1 - Mastery rebalance
+
+### Changed
+- Leaving mastery level L now costs `2 * L + 18` MXP (`20 + 2 * (L - 1)`). Cumulative MXP to reach level L is `(L - 1) * (L + 18)`. v0.19.0 used `20 * L` to leave a level and `10 * L * (L - 1)` cumulative. Rank names still unlock at levels 1, 5, 10, 20, 30, 50, and 75.
+- New cumulative MXP at those ranks: Novice 0, Apprentice 92, Adept 252, Expert 722, Master 1,392, Grandmaster 3,332, Legend 6,882. Full finishes required, rounded up: 0, 10, 26, 73, 140, 334, 689. A perfect daily habit reaches Legend in about 689 days. A weekly habit still needs 689 finishes, about 689 weeks, because mastery counts practice rather than elapsed time.
+- Habit detail separates lifetime MXP, progress to the next level, and MXP to the next named rank. Legend keeps a level bar and does not invent another rank. Copy states that mastery is accumulated practice and consistency is adherence to the chosen schedule.
+
+### Compatibility
+- Lifetime MXP is still `full finishes * 10 + minimum finishes * 5`. Existing totals are not increased to compensate for the old curve. Derived levels rise. Examples checked against the formula: 100 MXP was level 3 and is now 5; 200 was 5 and is now 8; 500 was 7 and is now 15; 900 was 10 and is now 22; 1,000 was 10 and is now 24; 2,000 was 14 and is now 37; 5,000 was 22 and is now 62; 10,000 was 32 and is now 91. Two planning examples (900 → 23 and 10,000 → 92) were one level high and follow the formula instead.
+- Character EXP, coins, achievements, pet progress, global streaks, individual streaks, season progress, quests, challenges, schedules, pauses, and archives are unchanged. No retroactive rank celebration was added.
+
+### Database
+- No schema change. Schema revision stays 15. `withPgClient` still waits for `ensureDatabase()` before borrowing a client. Migration uses its own connection and does not re-enter `withPgClient`. Concurrent callers share one migration promise, and a failed migration can be retried.
+
+## 0.19.0 - Habit Mastery
+
+### Added
+- Each habit has mastery EXP (MXP), a level, and a rank derived from its own finishes. A full finish is 10 MXP. A minimum finish is 5. Difficulty, critical hits, combos, character EXP, coins, challenges, season XP, achievements, comebacks, and streak freezes do not change it.
+- Habit detail shows rank progress, the current and best individual streak, lifetime full and minimum finishes, consistency for the last 30 days, the last 90 days, and all recorded history, a month calendar, and informational milestones.
+- The Habits list shows a compact rank and level. Today does not.
+
+### Changed
+- Individual streaks count consecutive verified scheduled occurrences. Full and minimum finishes both count. Paused, archived, and unscheduled days are skipped. A day with no recorded schedule stops a verified streak, even when a finish exists. Today does not break a streak while the day is still open. Future days are never misses. The calendar streak is unchanged, and streak freezes still protect only that streak.
+- Historical full and minimum finishes count toward mastery, including when the original schedule is unknown. A completion without `minimum: true` stays a full finish. Loading a save again does not add mastery. Undo removes that finish's MXP, and doing it again restores the same amount once.
+- A finish on an unknown, paused, or archived day stays visible and counts toward lifetime mastery. It does not enter the consistency percentage when that day is excluded.
+- Opening a long-lived habit still includes recent finishes in the individual streak. The previous walk kept only the first 800 days from creation.
+
+### Rules
+- Cumulative MXP to reach level L is `10 * L * (L - 1)`. The MXP to leave level L is `L * 20`. Level 1 starts at 0. There is no gameplay level cap.
+- Ranks, by minimum level and cumulative MXP: Novice 1 / 0, Apprentice 5 / 200, Adept 10 / 900, Expert 20 / 3,800, Master 30 / 8,700, Grandmaster 50 / 24,500, Legend 75 / 55,500. Legend is the highest name. Levels continue.
+- Consistency is completed eligible occurrences divided by completed plus missed eligible occurrences. The 30-day window is today and the previous 29 local dates. The 90-day window is today and the previous 89. All history runs from the habit's creation date through today. Every window includes today. An unfinished today is left out of the ratio. A finished today is included. If a window has no eligible recorded occurrences, the UI says there is not enough history instead of showing 0% or 100%.
+- Not applied: Grandmaster and Legend are far apart. A later release could move those rank levels without rewriting completion records.
+
+### Database
+- No schema change. Schema revision stays 15. Mastery is derived from completion records and schedule history. There is no mastery wallet, no new API, and no new environment variable.
+
 ## 0.18.1 - Shared limits
 
 ### Fixed
