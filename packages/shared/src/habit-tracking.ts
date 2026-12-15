@@ -59,7 +59,14 @@ export function classifyRetainedOperation(
   const sequence = operationSequence(operationId);
   const watermark = operationWatermark(operationIds);
   if (sequence !== null) {
-    return sequence <= watermark ? "stale" : "fresh";
+    // A lower sequence that is still inside the retained window is a delayed
+    // sibling, not a replay. A sequence that has fallen out of that window, or
+    // a second id that reuses a sequence already stored, is a conflict.
+    const occupied = operationIds.some((id) => operationSequence(id) === sequence);
+    if (occupied || sequence <= watermark - OPERATION_ID_LIMIT) {
+      return "stale";
+    }
+    return "fresh";
   }
   if (operationIds.length >= OPERATION_ID_LIMIT || watermark > 0) {
     return "stale";
@@ -596,18 +603,159 @@ export function dateKeyInTimeZone(instant: Date, timeZone: string): string | nul
   }
 }
 
-/** True when the date is today on this machine, or today in the caller's timezone. */
+/**
+ * One authority per request. A valid timezone authorizes only that zone's today.
+ * With no timezone, only this machine's today is allowed. A second zone cannot
+ * be combined with the machine date in the same check.
+ */
 export function occurrenceDateAllowed(dateKey: string, timeZone?: string | null, now = new Date()) {
   if (!isDateKey(dateKey)) {
     return false;
   }
-  if (dateKey === getTodayDateKey(now)) {
-    return true;
+  const zone = timeZone ? readTimeZone(timeZone) : null;
+  if (zone) {
+    return dateKeyInTimeZone(now, zone) === dateKey;
   }
-  if (!timeZone) {
+  return dateKey === getTodayDateKey(now);
+}
+
+/** True while some offset from UTC−12 through UTC+14 still calls this date today. */
+export function dateIsTodaySomewhere(dateKey: string, now = new Date()) {
+  if (!isDateKey(dateKey)) {
     return false;
   }
-  return dateKeyInTimeZone(now, timeZone) === dateKey;
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const startUtc = Date.UTC(year!, (month ?? 1) - 1, day ?? 1);
+  const windowStart = startUtc - 14 * 60 * 60 * 1000;
+  const windowEnd = startUtc + 36 * 60 * 60 * 1000;
+  const instant = now.getTime();
+  return instant >= windowStart && instant < windowEnd;
+}
+
+/** Latest date that already has a finish, measured progress, or a timer. */
+export function latestActivityDate(
+  data: Pick<HabitQuestData, "completions" | "dayProgress" | "activeTimer">,
+) {
+  let latest: string | null = null;
+  const consider = (date: string | null | undefined) => {
+    if (!date || !isDateKey(date)) {
+      return;
+    }
+    if (latest === null || date > latest) {
+      latest = date;
+    }
+  };
+  for (const completion of data.completions) {
+    consider(completion.date);
+  }
+  for (const progress of data.dayProgress ?? []) {
+    if (progress.amount > 0) {
+      consider(progress.date);
+    }
+  }
+  consider(data.activeTimer?.date);
+  return latest;
+}
+
+/**
+ * The save keeps one occurrence timezone. Today is that zone's calendar date.
+ * A player who stays in the zone can record the next date at their own midnight.
+ * A request timezone cannot move that date east, and it cannot reopen a date
+ * before the latest recorded one. The same civil date may relabel the zone.
+ * Moving west is kept only when it does not step behind recorded activity.
+ */
+export function authorizeOccurrence(input: {
+  savedZone?: string | null;
+  requestedZone?: string | null;
+  dateKey: string;
+  latestDate?: string | null;
+  timerDate?: string | null;
+  now?: Date;
+}):
+  | { ok: true; today: string; zone: string | null; persistZone: string | null }
+  | { ok: false; error: string } {
+  const now = input.now ?? new Date();
+  const requestedRaw = input.requestedZone?.trim() ?? "";
+  let requested: string | null = null;
+  if (requestedRaw) {
+    const zone = readTimeZone(requestedRaw);
+    if (!zone || !dateKeyInTimeZone(now, zone)) {
+      return { ok: false, error: "That timezone is not recognized." };
+    }
+    requested = zone;
+  }
+  const savedRaw = input.savedZone ? readTimeZone(input.savedZone) : null;
+  const saved = savedRaw && dateKeyInTimeZone(now, savedRaw) ? savedRaw : null;
+
+  let zone = saved;
+  let persistZone: string | null = null;
+  if (!zone && requested) {
+    zone = requested;
+    persistZone = requested;
+  } else if (zone && requested && requested !== zone) {
+    const savedToday = dateKeyInTimeZone(now, zone);
+    const requestedToday = dateKeyInTimeZone(now, requested);
+    if (savedToday && requestedToday && requestedToday < savedToday) {
+      const latest = input.latestDate ?? null;
+      if (!latest || latest <= requestedToday) {
+        zone = requested;
+        persistZone = requested;
+      }
+    } else if (savedToday && requestedToday && requestedToday === savedToday) {
+      zone = requested;
+      persistZone = requested;
+    }
+  }
+
+  const today = zone ? dateKeyInTimeZone(now, zone) : getTodayDateKey(now);
+  if (!today || !isDateKey(input.dateKey)) {
+    return { ok: false, error: "Progress can only be changed for today." };
+  }
+  if (input.dateKey === today) {
+    if (input.latestDate && input.dateKey < input.latestDate) {
+      return { ok: false, error: "That day is already settled." };
+    }
+    return { ok: true, today, zone, persistZone };
+  }
+  if (input.timerDate && input.dateKey === input.timerDate && input.dateKey < today) {
+    return { ok: true, today, zone, persistZone };
+  }
+  if (input.latestDate && input.dateKey < input.latestDate) {
+    return { ok: false, error: "That day is already settled." };
+  }
+  return { ok: false, error: "Progress can only be changed for today." };
+}
+
+/**
+ * A rewarded day that is still today somewhere blocks a different date.
+ * Instant timezone hopping cannot open a second rewarded day. The first day
+ * stays the only open day until it has ended even in UTC−12.
+ */
+export function openOccurrenceConflict(
+  data: Pick<HabitQuestData, "completions" | "dayProgress" | "activeTimer">,
+  dateKey: string,
+  now = new Date(),
+) {
+  const dates = new Set<string>();
+  for (const completion of data.completions) {
+    if (completion.date !== dateKey) {
+      dates.add(completion.date);
+    }
+  }
+  for (const progress of data.dayProgress ?? []) {
+    if (progress.date !== dateKey && progress.amount > 0) {
+      dates.add(progress.date);
+    }
+  }
+  if (data.activeTimer && data.activeTimer.date !== dateKey) {
+    dates.add(data.activeTimer.date);
+  }
+  for (const date of dates) {
+    if (dateIsTodaySomewhere(date, now)) {
+      return "Another day is still open. Finish that day before recording a different one.";
+    }
+  }
+  return null;
 }
 
 function sessionDayEndMs(session: HabitTimerSession) {

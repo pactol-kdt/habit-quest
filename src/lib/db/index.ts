@@ -38,7 +38,7 @@ function needsSsl(connectionString: string) {
   }
 }
 
-const SCHEMA_REVISION = 16;
+const SCHEMA_REVISION = 17;
 
 type GlobalDb = {
   habitquestPgPool?: Pool;
@@ -631,6 +631,9 @@ async function runMigrations(database: ReturnType<typeof createDrizzle>) {
     if (!(await columnExists(client, "save_meta", "active_timer"))) {
       await client.query(`ALTER TABLE save_meta ADD COLUMN active_timer JSONB`);
     }
+    if (!(await columnExists(client, "save_meta", "occurrence_time_zone"))) {
+      await client.query(`ALTER TABLE save_meta ADD COLUMN occurrence_time_zone VARCHAR(80)`);
+    }
 
     await client.query(AUTH_RATE_BUCKETS_SQL);
   } finally {
@@ -642,7 +645,7 @@ async function runMigrations(database: ReturnType<typeof createDrizzle>) {
 }
 
 /**
- * Applies schema revision 16 before a query borrows a client.
+ * Applies schema revision 17 before a query borrows a client.
  * Migration connects on its own and releases that client before this function
  * connects, so it does not call withPgClient again. Concurrent callers share
  * one migration promise. A failed migration clears the promise and the next

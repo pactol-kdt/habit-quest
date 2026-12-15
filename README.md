@@ -154,13 +154,28 @@ src/
 - A schedule change is recorded from that day forward. Days with no recorded schedule stay unknown and are not counted as missed
 - Habit mastery is separate from character level. Full finish `10` MXP, minimum finish `5` MXP, derived from completion records (`full * 10 + minimum * 5`). Older records without `minimum: true` count as full finishes. Undo removes that MXP. Difficulty, critical hits, combos, coins, season XP, and streak freezes do not change it
 - Mastery level `L` requires `(L - 1) * (L + 18)` cumulative MXP. Leaving level `L` costs `2 * L + 18`. v0.19.0 used `10 * L * (L - 1)` and `20 * L`; lifetime MXP was not rewritten. Ranks stay at the same levels: Novice 1 (0), Apprentice 5 (92), Adept 10 (252), Expert 20 (722), Master 30 (1,392), Grandmaster 50 (3,332), Legend 75 (6,882). A perfect daily habit reaches those ranks in about 0, 10, 26, 73, 140, 334, and 689 full finishes. Legend is the top name; levels continue. Mastery level is accumulated practice. Consistency is adherence to the chosen schedule
-- A habit can track a quantity, a count, or a duration instead of a check. Progress is stored per day and does not pay a reward. A finish is confirmed when the minimum or full target is met, and it pays the same reward as a simple habit of that difficulty. Upgrading a minimum finish to a full finish the same day pays only the difference. Schema revision is 16. Guest saves are version 4. A timer keeps the timezone where it started, and a progress retry that is older than the recent list is ignored
+- A habit can track a quantity, a count, or a duration instead of a check. Progress is stored per day and does not pay a reward. A finish is confirmed when the minimum or full target is met, and it pays the same reward as a simple habit of that difficulty. Upgrading a minimum finish to a full finish the same day pays only the difference. Schema revision is 17. Guest saves are version 4. A timer keeps the timezone where it started. A progress retry older than the recent list is ignored, and a delayed change that is still inside that list is kept. A signed-in save records one occurrence timezone. The next day opens at midnight in that zone. A supplied timezone cannot open tomorrow early or reopen a recorded day.
 - An individual habit streak counts consecutive scheduled finishes. Missed scheduled days break it. Paused, archived, and unscheduled days are skipped. Unknown schedule days stop a verified streak. Today stays open until the day ends. It is not the calendar streak
 - Consistency is scheduled finishes / (finishes + misses). Windows include today: last 30 local dates (`today` through `today - 29`) and last 90 (`today` through `today - 89`). All history starts at the habit's creation date. An unfinished today is left out. No eligible days shows an insufficient-history state, not 0% or 100%
 
 ## What's new
 
 User-facing release notes live in `src/lib/habitquest/changelog.ts`. Put a new entry at the top. Write what people can do now, and only include changes that have already shipped. A date is optional.
+
+## Known gaps at the v0.20.1 checkpoint
+
+These are outstanding technical debt. They are not completed verification.
+
+Browser click-throughs were not run. The repo has no Playwright or Puppeteer runner, and none was added. `http://127.0.0.1:3001` already held the Wayfarer guest save behind the welcome dialog. `http://localhost:3001` already held a separate Guest save. Those saves were left in place. Still unclicked:
+
+- Create a counter habit, reject a non-integer, increment, decrement, enter progress directly, record a minimum and a full finish, refresh, and confirm the signed-in save.
+- Pause and archive while a timer is open, including the message the player sees, then save or cancel and retry with the measured history still there.
+- Start a timer on an isolated guest save, create a disposable account through the existing handoff, keep the session, original date, timezone, and elapsed time, stop once, refresh, and confirm a second stop does not add the duration again.
+- Two browser contexts signed in as the same disposable user: concurrent increments, a recoverable sequence conflict, refresh, concurrent timer operations, and the conflict message. Real-time sync is not part of this release.
+- Streak-freeze purchase, insufficient funds, a full inventory, and a duplicate purchase, using a disposable fixture only.
+- Dialog focus trap, Escape, focus restoration, and nested confirmation.
+
+`BootLoader` in `src/components/habitquest/app-shell.tsx` has a pre-existing hydration mismatch. Next.js reported it on the localhost tab at the boot screen (`app-shell.tsx` `BootLoader`). The server and the first client render can disagree because `authChecked`, guest play, and `hydrated` settle in the client store after mount. This checkpoint did not change that branch or add `suppressHydrationWarning`.
 
 ## Future hardening
 

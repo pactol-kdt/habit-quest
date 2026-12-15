@@ -47,6 +47,7 @@ export const saveMeta = pgTable("save_meta", {
     .references(() => users.id, { onDelete: "cascade" }),
   version: integer("version").notNull().default(4),
   updatedAt: varchar("updated_at", { length: 40 }).notNull(),
+  occurrenceTimeZone: varchar("occurrence_time_zone", { length: 80 }),
   activeTimer: jsonb("active_timer").$type<{
     id: string;
     habitId: string;

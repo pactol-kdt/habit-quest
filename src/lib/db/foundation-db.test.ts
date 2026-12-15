@@ -1,23 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import pg from "pg";
 import { AUTH_RATE_BUCKETS_SQL, consumeFixedWindow } from "../auth/shared-rate-limit.ts";
-
-function loadLocalEnv() {
-  try {
-    const text = readFileSync(".env.local", "utf8");
-    for (const line of text.split(/\r?\n/)) {
-      const match = line.trim().match(/^([A-Z0-9_]+)=(.*)$/);
-      if (!match || process.env[match[1]!]) {
-        continue;
-      }
-      process.env[match[1]!] = match[2]!.trim().replace(/^"|"$/g, "");
-    }
-  } catch {
-    // The process environment may already include the database URL.
-  }
-}
+import { createTestPool } from "./test-pool.ts";
 
 function liveCounts(tables: Array<"users" | "habits" | "completions" | "progress">) {
   const disposable = "(SELECT id FROM users WHERE email LIKE '%@example.invalid')";
@@ -36,15 +20,6 @@ function liveCounts(tables: Array<"users" | "habits" | "completions" | "progress
   return `SELECT ${parts.join(", ")}`;
 }
 
-function databaseUrl() {
-  loadLocalEnv();
-  const url = process.env.DATABASE_URL?.trim();
-  if (!url || url.startsWith("file:")) {
-    return "postgresql://postgres@127.0.0.1:5432/habitquest";
-  }
-  return url;
-}
-
 const LIFECYCLE_COLUMNS: Array<[string, string]> = [
   ["archived_at", "VARCHAR(40)"],
   ["paused_at", "VARCHAR(40)"],
@@ -56,7 +31,7 @@ const LIFECYCLE_COLUMNS: Array<[string, string]> = [
 
 describe("v0.17 database migration and concurrent claims", () => {
   it("adds lifecycle columns to a v0.17 habits table without rewriting the row", async () => {
-    const pool = new pg.Pool({ connectionString: databaseUrl(), max: 4 });
+    const pool = createTestPool(4);
     const client = await pool.connect();
     const before = await client.query(
       liveCounts(["users", "habits", "completions"]),
@@ -110,7 +85,7 @@ describe("v0.17 database migration and concurrent claims", () => {
   });
 
   it("lets only one of two concurrent freeze purchases and challenge claims succeed", async () => {
-    const pool = new pg.Pool({ connectionString: databaseUrl(), max: 4 });
+    const pool = createTestPool(4);
     const setup = await pool.connect();
     const userId = "patch-concurrency-user";
     try {
@@ -221,7 +196,7 @@ describe("v0.17 database migration and concurrent claims", () => {
 
 describe("concurrent habit completion", () => {
   it("keeps one completion and one reward when two requests overlap", async () => {
-    const pool = new pg.Pool({ connectionString: databaseUrl(), max: 4 });
+    const pool = createTestPool(4);
     const setup = await pool.connect();
     const userId = "hq191-conc-user";
     const otherUserId = "hq191-other-user";
@@ -426,7 +401,7 @@ describe("concurrent habit completion", () => {
 
 describe("v0.20 tracking migration and concurrent measured writes", () => {
   it("adds revision 16 tracking tables to a revision 15 shape without rewriting rows", async () => {
-    const pool = new pg.Pool({ connectionString: databaseUrl(), max: 4 });
+    const pool = createTestPool(4);
     const client = await pool.connect();
     const before = await client.query(
       liveCounts(["users", "habits", "completions"]),
@@ -524,7 +499,7 @@ describe("v0.20 tracking migration and concurrent measured writes", () => {
   });
 
   it("lets one concurrent increment win and retries the other without duplicating a timer save", async () => {
-    const pool = new pg.Pool({ connectionString: databaseUrl(), max: 4 });
+    const pool = createTestPool(4);
     const setup = await pool.connect();
     const userId = "hq200-progress-user";
     const otherUserId = "hq200-other-user";

@@ -9,9 +9,13 @@ import {
   applyTimerCommand,
   applyUpgradeMinimumToFull,
   completionAllowed,
+  authorizeOccurrence,
+  dateIsTodaySomewhere,
   dateKeyInTimeZone,
+  latestActivityDate,
   localDayEndMs,
   occurrenceDateAllowed,
+  openOccurrenceConflict,
   OPERATION_ID_LIMIT,
   timerElapsedSeconds,
   zonedDayEndMs,
@@ -181,9 +185,12 @@ describe("advanced habit tracking", () => {
     if (!direct.ok || !direct.completion) {
       return;
     }
-    const upgradedExp = settleHabitDayProgress(upgraded.data, today).data.userProgress.totalExp;
-    const directExp = settleHabitDayProgress(direct.data, today).data.userProgress.totalExp;
-    assert.equal(upgradedExp, directExp);
+    const upgradedSettled = settleHabitDayProgress(upgraded.data, today).data;
+    const directSettled = settleHabitDayProgress(direct.data, today).data;
+    assert.equal(upgradedSettled.userProgress.totalExp, directSettled.userProgress.totalExp);
+    assert.equal(upgradedSettled.userProgress.level, directSettled.userProgress.level);
+    assert.equal(upgradedSettled.wallet.totalCoins, directSettled.wallet.totalCoins);
+    assert.equal(upgradedSettled.userProgress.totalCompletedHabits, directSettled.userProgress.totalCompletedHabits);
     assert.equal(upgraded.completion.expEarned, direct.completion.expEarned);
     assert.equal(Boolean(upgraded.completion.crit), Boolean(direct.completion.crit));
   });
@@ -613,7 +620,190 @@ describe("advanced habit tracking", () => {
     assert.equal(dateKeyInTimeZone(now, "Asia/Manila"), "2026-06-16");
     assert.equal(dateKeyInTimeZone(now, "America/New_York"), "2026-06-15");
     assert.equal(occurrenceDateAllowed("2026-06-16", "Asia/Manila", now), true);
+    assert.equal(occurrenceDateAllowed("2026-06-15", "Asia/Manila", now), false);
     assert.equal(occurrenceDateAllowed("2026-06-15", "America/New_York", now), true);
+    assert.equal(occurrenceDateAllowed("2026-06-16", "America/New_York", now), false);
     assert.equal(occurrenceDateAllowed("2020-01-01", "Asia/Manila", now), false);
+    assert.equal(occurrenceDateAllowed("2026-06-16", "Not/AZone", now), false);
+  });
+
+  it("keeps a delayed lower sequence and rejects a reused sequence or a dropped one", () => {
+    const today = getTodayDateKey();
+    const created = createMeasured(createSeedData(), {
+      trackingKind: "counter",
+      trackingFull: "100",
+      trackingUnit: "reps",
+      trackingStep: "1",
+    });
+    const first = applyDayProgress(created.data, created.habitId, today, {
+      op: "increment",
+      operationId: "19:tab-b",
+      expectedRevision: 0,
+    });
+    assert.equal(first.ok, true);
+    if (!first.ok) {
+      return;
+    }
+    const delayed = applyDayProgress(first.data, created.habitId, today, {
+      op: "increment",
+      operationId: "18:tab-a",
+      expectedRevision: 1,
+    });
+    assert.equal(delayed.ok, true);
+    if (!delayed.ok) {
+      return;
+    }
+    assert.equal(delayed.progress.amount, 2);
+    const sameSequence = applyDayProgress(delayed.data, created.habitId, today, {
+      op: "increment",
+      operationId: "19:other-tab",
+      expectedRevision: 2,
+    });
+    assert.equal(sameSequence.ok, false);
+    const huge = applyDayProgress(delayed.data, created.habitId, today, {
+      op: "increment",
+      operationId: `${"9".repeat(40)}:overflow`,
+      expectedRevision: 2,
+    });
+    assert.equal(huge.ok, false);
+  });
+
+  it("opens the next local day at local midnight and refuses a timezone hop", () => {
+    const zones: Array<{ zone: string; midnightUtc: string; previous: string; next: string }> = [
+      { zone: "Asia/Manila", midnightUtc: "2026-12-15T16:00:00.000Z", previous: "2026-12-15", next: "2026-12-16" },
+      { zone: "UTC", midnightUtc: "2026-12-16T00:00:00.000Z", previous: "2026-12-15", next: "2026-12-16" },
+      { zone: "America/New_York", midnightUtc: "2026-12-16T05:00:00.000Z", previous: "2026-12-15", next: "2026-12-16" },
+      { zone: "Pacific/Kiritimati", midnightUtc: "2026-12-15T10:00:00.000Z", previous: "2026-12-15", next: "2026-12-16" },
+      { zone: "Etc/GMT+12", midnightUtc: "2026-12-16T12:00:00.000Z", previous: "2026-12-15", next: "2026-12-16" },
+    ];
+    assert.equal(dateIsTodaySomewhere("2026-12-15", new Date("2026-12-15T16:00:00.000Z")), true);
+    for (const sample of zones) {
+      const now = new Date(sample.midnightUtc);
+      assert.equal(dateKeyInTimeZone(now, sample.zone), sample.next, sample.zone);
+      const opened = authorizeOccurrence({
+        savedZone: sample.zone,
+        requestedZone: sample.zone,
+        dateKey: sample.next,
+        latestDate: sample.previous,
+        now,
+      });
+      assert.equal(opened.ok, true, sample.zone);
+      if (dateIsTodaySomewhere(sample.previous, now)) {
+        const data = createSeedData();
+        data.completions.push({
+          id: `done-${sample.zone}`,
+          habitId: data.habits[0]!.id,
+          date: sample.previous,
+          expEarned: 10,
+          streakBonusExp: 0,
+          completedAt: now.toISOString(),
+        });
+        assert.equal(latestActivityDate(data), sample.previous);
+        assert.match(openOccurrenceConflict(data, sample.next, now) ?? "", /still open/i);
+      }
+    }
+
+    const manilaEvening = new Date("2026-12-15T14:00:00.000Z");
+    assert.equal(dateKeyInTimeZone(manilaEvening, "Asia/Manila"), "2026-12-15");
+    assert.equal(dateKeyInTimeZone(manilaEvening, "Pacific/Kiritimati"), "2026-12-16");
+    const east = authorizeOccurrence({
+      savedZone: "Asia/Manila",
+      requestedZone: "Pacific/Kiritimati",
+      dateKey: "2026-12-16",
+      latestDate: "2026-12-15",
+      now: manilaEvening,
+    });
+    assert.equal(east.ok, false);
+    if (!east.ok) {
+      assert.match(east.error, /today/i);
+    }
+
+    const afterManilaMorning = new Date("2026-12-15T18:00:00.000Z");
+    assert.equal(dateKeyInTimeZone(afterManilaMorning, "Asia/Manila"), "2026-12-16");
+    assert.equal(dateKeyInTimeZone(afterManilaMorning, "Etc/GMT+12"), "2026-12-15");
+    const west = authorizeOccurrence({
+      savedZone: "Asia/Manila",
+      requestedZone: "Etc/GMT+12",
+      dateKey: "2026-12-15",
+      latestDate: "2026-12-16",
+      now: afterManilaMorning,
+    });
+    assert.equal(west.ok, false);
+    if (!west.ok) {
+      assert.match(west.error, /settled/i);
+    }
+    const stayed = authorizeOccurrence({
+      savedZone: "Asia/Manila",
+      requestedZone: "Etc/GMT+12",
+      dateKey: "2026-12-16",
+      latestDate: "2026-12-16",
+      now: afterManilaMorning,
+    });
+    assert.equal(stayed.ok, true);
+    if (stayed.ok) {
+      assert.equal(stayed.zone, "Asia/Manila");
+      assert.equal(stayed.persistZone, null);
+    }
+
+    const invalid = authorizeOccurrence({
+      savedZone: "Asia/Manila",
+      requestedZone: "Not/AZone",
+      dateKey: "2026-12-16",
+      now: manilaEvening,
+    });
+    assert.equal(invalid.ok, false);
+
+    const spring = authorizeOccurrence({
+      savedZone: "America/New_York",
+      requestedZone: "America/New_York",
+      dateKey: "2026-03-08",
+      latestDate: "2026-03-07",
+      now: new Date("2026-03-08T05:00:00.000Z"),
+    });
+    assert.equal(spring.ok, true);
+    const fall = authorizeOccurrence({
+      savedZone: "America/New_York",
+      requestedZone: "America/New_York",
+      dateKey: "2026-11-01",
+      latestDate: "2026-10-31",
+      now: new Date("2026-11-01T04:00:00.000Z"),
+    });
+    assert.equal(fall.ok, true);
+
+    const streakData = createSeedData();
+    const habitId = streakData.habits[0]!.id;
+    const beforeStreak = streakData.userProgress.currentStreak;
+    const beforeCount = streakData.completions.length;
+    const firstDay = applyCompleteHabitForToday(streakData, habitId, "2026-12-15");
+    assert.equal(firstDay.ok, true);
+    if (!firstDay.ok) {
+      return;
+    }
+    const secondDay = applyCompleteHabitForToday(firstDay.data, habitId, "2026-12-16");
+    assert.equal(secondDay.ok, true);
+    if (!secondDay.ok) {
+      return;
+    }
+    const settledDays = settleHabitDayProgress(secondDay.data, "2026-12-16").data;
+    assert.equal(
+      settledDays.completions.filter((entry) => entry.habitId === habitId).length,
+      2 + streakData.completions.filter((entry) => entry.habitId === habitId).length,
+    );
+    assert.equal(settledDays.completions.length, beforeCount + 2);
+    assert.equal(settledDays.userProgress.currentStreak, beforeStreak + 2);
+    assert.equal(applyCompleteHabitForToday(settledDays, habitId, "2026-12-16").ok, false);
+
+    const timer = authorizeOccurrence({
+      savedZone: "Asia/Manila",
+      requestedZone: "Asia/Manila",
+      dateKey: "2026-12-15",
+      latestDate: "2026-12-15",
+      timerDate: "2026-12-15",
+      now: new Date("2026-12-15T16:00:00.000Z"),
+    });
+    assert.equal(timer.ok, true);
+    if (timer.ok) {
+      assert.equal(timer.today, "2026-12-16");
+    }
   });
 });

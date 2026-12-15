@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getCurrentUser } from "~/lib/auth/session";
 import { db } from "~/lib/db";
 import { loadCatalogFromDb } from "~/lib/db/catalog-repository";
@@ -12,7 +12,8 @@ import {
   applyDayProgress,
   applyTimerCommand,
   applyUpgradeMinimumToFull,
-  occurrenceDateAllowed,
+  authorizeOccurrence,
+  latestActivityDate,
   type HabitDayProgress,
   type HabitTimerSession,
   type TimerCommand,
@@ -37,37 +38,50 @@ async function writeMeasuredState(
   before: HabitQuestData,
   after: HabitQuestData,
   today: string,
+  zoneClaim: { saved: string | null; next: string | null },
 ) {
   const resolved = resolvePersistentGameState(after, { today });
   const patch = buildGamePatch(before, resolved.data);
   const updatedAt = new Date().toISOString();
 
-  for (const next of resolved.data.completions) {
-    const previous = before.completions.find((entry) => entry.id === next.id);
-    if (!previous) {
-      continue;
-    }
-    if (
-      previous.minimum === next.minimum &&
-      previous.expEarned === next.expEarned &&
-      Boolean(previous.crit) === Boolean(next.crit)
-    ) {
-      continue;
-    }
-    await database
-      .update(habitCompletions)
-      .set({
-        expEarned: next.expEarned,
-        streakBonusExp: next.streakBonusExp,
-        crit: Boolean(next.crit),
-        minimum: next.minimum === true,
-      })
-      .where(and(eq(habitCompletions.userId, userId), eq(habitCompletions.id, next.id)));
-  }
-
-  await persistGamePatch(database, userId, patch);
-
   await database.transaction(async (tx) => {
+    for (const next of resolved.data.completions) {
+      const previous = before.completions.find((entry) => entry.id === next.id);
+      if (!previous) {
+        continue;
+      }
+      if (
+        previous.minimum === next.minimum &&
+        previous.expEarned === next.expEarned &&
+        Boolean(previous.crit) === Boolean(next.crit)
+      ) {
+        continue;
+      }
+      const updated = await tx
+        .update(habitCompletions)
+        .set({
+          expEarned: next.expEarned,
+          streakBonusExp: next.streakBonusExp,
+          crit: Boolean(next.crit),
+          minimum: next.minimum === true,
+        })
+        .where(
+          and(
+            eq(habitCompletions.userId, userId),
+            eq(habitCompletions.id, next.id),
+            eq(habitCompletions.expEarned, previous.expEarned),
+            eq(habitCompletions.minimum, previous.minimum === true),
+            eq(habitCompletions.crit, Boolean(previous.crit)),
+          ),
+        )
+        .returning({ id: habitCompletions.id });
+      if (!updated.length) {
+        throw new Error("This progress changed somewhere else. Refresh and try again.");
+      }
+    }
+
+    await persistGamePatch(tx as unknown as Database, userId, patch);
+
     for (const progress of resolved.data.dayProgress ?? []) {
       const earlier = (before.dayProgress ?? []).find(
         (entry) => entry.habitId === progress.habitId && entry.date === progress.date,
@@ -124,13 +138,24 @@ async function writeMeasuredState(
       }
     }
 
-    await tx
+    const timerWrite = await tx
       .update(saveMeta)
       .set({
         activeTimer: resolved.data.activeTimer ?? null,
         updatedAt,
+        occurrenceTimeZone: zoneClaim.next ?? zoneClaim.saved,
       })
-      .where(eq(saveMeta.userId, userId));
+      .where(
+        and(
+          eq(saveMeta.userId, userId),
+          sql`(${saveMeta.activeTimer}->>'id') is not distinct from ${before.activeTimer?.id ?? null}`,
+          sql`${saveMeta.occurrenceTimeZone} is not distinct from ${zoneClaim.saved}`,
+        ),
+      )
+      .returning({ userId: saveMeta.userId });
+    if (!timerWrite.length) {
+      throw new Error("This progress changed somewhere else. Refresh and try again.");
+    }
   });
 
   return { updatedAt, data: resolved.data };
@@ -142,10 +167,8 @@ async function withSave(
   mutate: (data: HabitQuestData) =>
     | { ok: true; data: HabitQuestData }
     | { ok: false; error: string; needsConfirm?: "downgrade" | "remove" },
+  finalizeTimer = false,
 ): Promise<TrackingCommandResult> {
-  if (!occurrenceDateAllowed(today, timeZone)) {
-    return { status: "error", error: "Progress can only be changed for today." };
-  }
   const user = await getCurrentUser();
   if (!user) {
     return { status: "unauthenticated" };
@@ -155,12 +178,25 @@ async function withSave(
   if (!existing) {
     return { status: "error", error: "No cloud save." };
   }
+  const decision = authorizeOccurrence({
+    savedZone: existing.occurrenceTimeZone,
+    requestedZone: timeZone,
+    dateKey: today,
+    latestDate: latestActivityDate(existing.data),
+    timerDate: finalizeTimer ? existing.data.activeTimer?.date ?? null : null,
+  });
+  if (!decision.ok) {
+    return { status: "error", error: decision.error };
+  }
   const mutation = mutate(existing.data);
   if (!mutation.ok) {
     return { status: "error", error: mutation.error, needsConfirm: mutation.needsConfirm };
   }
   try {
-    const written = await writeMeasuredState(db, user.id, existing.data, mutation.data, today);
+    const written = await writeMeasuredState(db, user.id, existing.data, mutation.data, decision.today, {
+      saved: existing.occurrenceTimeZone,
+      next: decision.persistZone,
+    });
     const changed = (written.data.dayProgress ?? []).filter((progress) => {
       const earlier = (existing.data.dayProgress ?? []).find(
         (entry) => entry.habitId === progress.habitId && entry.date === progress.date,
@@ -199,5 +235,5 @@ export function upgradeMeasuredFinish(habitId: string, today: string, timeZone: 
 }
 
 export function commandDurationTimer(command: TimerCommand, today: string, timeZone: string | null = null) {
-  return withSave(today, timeZone, (data) => applyTimerCommand(data, today, command));
+  return withSave(today, timeZone, (data) => applyTimerCommand(data, today, command), command.type !== "start");
 }

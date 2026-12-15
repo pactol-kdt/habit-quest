@@ -2,16 +2,17 @@
 
 ## Unreleased
 
-## 0.20.1 - Safer measured progress
+## 0.20.1 - December 11, 2026 - Safer measured progress
 
 ### Fixed
 - A measured progress retry whose operation id has fallen out of the recent list is rejected. A new sequenced change still applies. Replaying an id that is still remembered stays a no-op.
 - Duration timers store the IANA timezone where they started and cap elapsed time at that zone's next midnight. A server in another timezone no longer moves the cap. Spring-forward and fall-back are measured from the UTC timestamp, not the wall-clock label.
 - Creating or editing a habit while signed in keeps the tracking type, target, minimum, unit, and step. Those fields were dropped before the save was written.
-- Authenticated progress, finish, undo, and timer requests are accepted only for today on the server, or today in the timezone sent with the request.
+- A signed-in save keeps one occurrence timezone. Today is that zone's calendar date, so the next day opens at local midnight. A different timezone cannot open tomorrow early or reopen a day that is already recorded. Schema revision 17 adds nullable `save_meta.occurrence_time_zone`. Existing rows are left in place.
+- A delayed progress operation whose sequence is still inside the recent window is applied once. A second id that reuses a sequence already stored, or an id older than that window, is rejected.
 - The Mastery, Calendar, and Details tabs stay on one line. On a narrow screen all three remain visible. The habit dialog keeps its earlier height and type.
 
-## 0.20.0 - Advanced habit tracking
+## 0.20.0 - December 11, 2026 - Advanced habit tracking
 
 ### Added
 - Optional tracking on a habit: simple check (the default), quantity, counter, or duration. Quantity is stored as thousandths so decimals stay exact. Counters are whole numbers. Duration is stored in seconds and edited in minutes. Units are free text, with presets such as pages, glasses, and minutes.

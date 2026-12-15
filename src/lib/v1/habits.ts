@@ -29,7 +29,7 @@ import {
 import { petStageAdvanced } from "~/lib/habitquest/pet";
 import { notifyFriendsOfPetStage, notifyFriendsOfStreakMilestone, notifyNudgersIfDayCleared } from "~/lib/v1/friends";
 import { coerceFormValues, isValidDateKey } from "~/lib/v1/parse";
-import { isCompletionReflectionRecord, occurrenceDateAllowed } from "@habitquest/shared";
+import { authorizeOccurrence, isCompletionReflectionRecord, latestActivityDate } from "@habitquest/shared";
 import type { CompletionReflectionRecord, Habit, HabitCompletion, RewardSystems, UserProgress } from "~/types/habitquest";
 
 export type HabitActionResult =
@@ -163,10 +163,6 @@ export async function completeHabits(
   if (!isValidDateKey(dateKey)) {
     return { status: "error", error: "dateKey must be YYYY-MM-DD." };
   }
-  if (!occurrenceDateAllowed(dateKey, timeZone)) {
-    return { status: "error", error: "A finish can only be recorded for today." };
-  }
-
   const user = await getCurrentUser();
   if (!user) {
     return { status: "unauthenticated" };
@@ -179,6 +175,16 @@ export async function completeHabits(
     const existing = await loadNormalizedSave(database, user.id, catalog);
     if (!existing) {
       return { status: "error", error: "No cloud save found." };
+    }
+
+    const decision = authorizeOccurrence({
+      savedZone: existing.occurrenceTimeZone,
+      requestedZone: timeZone,
+      dateKey,
+      latestDate: latestActivityDate(existing.data),
+    });
+    if (!decision.ok) {
+      return { status: "error", error: decision.error };
     }
 
     const before = existing.data;
@@ -241,7 +247,10 @@ export async function completeHabits(
 
     const resolution = resolvePersistentGameState(working, { today: dateKey });
     const patch = buildGamePatch(before, resolution.data);
-    const saved = await persistGamePatch(database, user.id, patch);
+    const saved = await persistGamePatch(database, user.id, patch, {
+      saved: existing.occurrenceTimeZone,
+      next: decision.persistZone,
+    });
     void notifyNudgersIfDayCleared(database, user.id, dateKey).catch(() => {
       // Clearing the habit already succeeded. A finish notice must not fail the clear.
     });
@@ -319,10 +328,6 @@ export async function uncompleteHabit(
   if (!isValidDateKey(dateKey)) {
     return { status: "error", error: "dateKey must be YYYY-MM-DD." };
   }
-  if (!occurrenceDateAllowed(dateKey, timeZone)) {
-    return { status: "error", error: "A finish can only be changed for today." };
-  }
-
   const user = await getCurrentUser();
   if (!user) {
     return { status: "unauthenticated" };
@@ -336,6 +341,16 @@ export async function uncompleteHabit(
       return { status: "error", error: "No cloud save found." };
     }
 
+    const decision = authorizeOccurrence({
+      savedZone: existing.occurrenceTimeZone,
+      requestedZone: timeZone,
+      dateKey,
+      latestDate: latestActivityDate(existing.data),
+    });
+    if (!decision.ok) {
+      return { status: "error", error: decision.error };
+    }
+
     const before = existing.data;
     const mutation = applyUncompleteHabitForToday(before, habitId, dateKey);
     if (!mutation.ok) {
@@ -344,7 +359,10 @@ export async function uncompleteHabit(
 
     const resolution = resolvePersistentGameState(mutation.data, { today: dateKey });
     const patch = buildGamePatch(before, resolution.data);
-    const saved = await persistGamePatch(database, user.id, patch);
+    const saved = await persistGamePatch(database, user.id, patch, {
+      saved: existing.occurrenceTimeZone,
+      next: decision.persistZone,
+    });
 
     return {
       status: "ok",

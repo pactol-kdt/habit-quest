@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { SAVE_VERSION, UNLOCK_LABELS } from "~/lib/habitquest/constants";
 import { DEFAULT_REMINDER_LOCAL_TIME } from "@habitquest/shared";
 import type { HabitQuestCatalog } from "~/lib/habitquest/catalog";
@@ -96,7 +96,12 @@ export async function loadNormalizedSave(
   database: Database,
   userId: string,
   catalog?: HabitQuestCatalog,
-): Promise<{ data: HabitQuestData; updatedAt: string; version: number } | null> {
+): Promise<{
+  data: HabitQuestData;
+  updatedAt: string;
+  version: number;
+  occurrenceTimeZone: string | null;
+} | null> {
   const metaRows = await database.select().from(saveMeta).where(eq(saveMeta.userId, userId)).limit(1);
   const meta = metaRows[0];
   if (!meta) {
@@ -288,6 +293,7 @@ export async function loadNormalizedSave(
     data: normalizeHabitQuestData(partial, resolvedCatalog),
     updatedAt: meta.updatedAt,
     version: meta.version,
+    occurrenceTimeZone: meta.occurrenceTimeZone ?? null,
   };
 }
 
@@ -1129,10 +1135,27 @@ export async function persistGamePatch(
   database: Database,
   userId: string,
   patch: GamePatch,
+  zoneClaim?: { saved: string | null; next: string | null },
 ) {
   const updatedAt = new Date().toISOString();
 
   return database.transaction(async (tx) => {
+    if (zoneClaim) {
+      const claimed = await tx
+        .update(saveMeta)
+        .set({ occurrenceTimeZone: zoneClaim.next ?? zoneClaim.saved })
+        .where(
+          and(
+            eq(saveMeta.userId, userId),
+            sql`${saveMeta.occurrenceTimeZone} is not distinct from ${zoneClaim.saved}`,
+          ),
+        )
+        .returning({ userId: saveMeta.userId });
+      if (!claimed.length) {
+        throw new Error("This progress changed somewhere else. Refresh and try again.");
+      }
+    }
+
     if (patch.completions?.length) {
       await tx.insert(habitCompletions).values(
         patch.completions.map((completion) => completionToInsert(userId, completion)),
