@@ -6,7 +6,7 @@ import {
   STORAGE_KEY,
 } from "~/lib/habitquest/constants";
 import { normalizeHabitRecord } from "~/lib/habitquest/habit-loop";
-import { normalizeCompletionRecord } from "@habitquest/shared";
+import { mergePersonalChallengeLists, normalizeCompletionRecord, normalizePersonalChallenges } from "@habitquest/shared";
 import {
   ensureStarterCosmetics,
   isStarterCosmetic,
@@ -285,6 +285,7 @@ export function normalizeHabitQuestData(
     questArcs: mergeQuestArcs(parsed.questArcs, fallback.questArcs),
     dayProgress: Array.isArray(parsed.dayProgress) ? parsed.dayProgress : [],
     activeTimer: parsed.activeTimer ?? null,
+    personalChallenges: normalizePersonalChallenges(parsed.personalChallenges),
     seasonPass: {
       ...fallback.seasonPass,
       ...(parsed.seasonPass ?? {}),
@@ -323,13 +324,17 @@ export function mergeCloudSaveWithLocalDraft(
   }
 
   const measured = mergeMeasuredActivity(cloud, local);
+  const personal = mergePersonalChallengeLists(cloud.personalChallenges, local.personalChallenges);
   const deliver = (data: HabitQuestData, shouldPush: boolean) => ({
     data: {
       ...data,
       dayProgress: measured.rows,
       activeTimer: measured.timer,
+      ...((cloud.personalChallenges?.length ?? 0) > 0 || (local.personalChallenges?.length ?? 0) > 0
+        ? { personalChallenges: personal.rows }
+        : {}),
     },
-    shouldPush: shouldPush || measured.changed,
+    shouldPush: shouldPush || measured.changed || personal.changed,
   });
 
   const mergedDailyRewards = {

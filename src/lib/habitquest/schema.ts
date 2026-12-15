@@ -167,4 +167,5 @@ export const CLOUD_SYNC_TABLES = [
   "season_passes",
   "weekly_bosses",
   "habitquest_saves",
+  "personal_challenges",
 ] as const;

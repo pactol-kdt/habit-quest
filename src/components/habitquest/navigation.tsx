@@ -30,7 +30,7 @@ type NavLink = {
 const primaryNav: NavLink[] = [
   { href: "/", label: "Today" },
   { href: "/habits", label: "Habits" },
-  { href: "/week", label: "Rewards", activeHrefs: ["/week", "/season"] },
+  { href: "/week", label: "Rewards", activeHrefs: ["/week", "/season", "/personal"] },
   { href: "/friends", label: "Friends" },
   { href: "/shop", label: "Shop" },
 ];

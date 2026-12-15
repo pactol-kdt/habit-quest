@@ -17,6 +17,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.21.0",
+    date: "December 15, 2026",
+    title: "Personal challenges",
+    changes: [
+      "You can set a personal challenge beside the official weekly and monthly ones. It is optional, and Today stays the same.",
+      "A challenge can count finishes, full finishes, a measured total, several habits, consistency, or a habit streak.",
+      "Today's recorded activity can count. Earlier days do not. The goal uses your occurrence dates, including midnight in your timezone.",
+      "Reaching the goal shows right away. The final result waits until the last day, so a correction can still change it before then.",
+      "Personal challenges do not pay coins, experience, or mastery. Official challenge rewards stay the same.",
+    ],
+  },
+  {
     version: "0.20.1",
     date: "December 11, 2026",
     title: "Safer measured progress",

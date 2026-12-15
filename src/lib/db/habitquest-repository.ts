@@ -6,6 +6,7 @@ import { DEFAULT_REMINDER_LOCAL_TIME } from "@habitquest/shared";
 import type { HabitQuestCatalog } from "~/lib/habitquest/catalog";
 import { mergeCompletionsForFullSave } from "~/lib/habitquest/save-integrity";
 import { normalizeHabitQuestData } from "~/lib/habitquest/storage";
+import { mergePersonalChallengeLists } from "@habitquest/shared";
 import { habitFromDbRow, habitToDbUpdate, habitToDbValues } from "~/lib/db/habit-record";
 import { db } from "~/lib/db";
 import { loadCatalogFromDb } from "~/lib/db/catalog-repository";
@@ -16,6 +17,7 @@ import {
   habitCompletions,
   habitDayProgress,
   habits,
+  personalChallenges,
   habitquestSaves,
   ownedShopItems,
   rewardSystems,
@@ -37,9 +39,76 @@ import type {
   Habit,
   HabitCompletion,
   HabitQuestData,
+  PersonalChallenge,
   UnlockFeature,
 } from "~/types/habitquest";
 import { isCompletionReflectionRecord } from "@habitquest/shared";
+
+export function personalChallengeFromRow(row: {
+  id: string;
+  name: string;
+  description: string;
+  kind: string;
+  habitIds: string[];
+  target: number;
+  unit: string;
+  startDate: string;
+  endDate: string;
+  createdAt: string;
+  updatedAt: string;
+  cancelledAt: string | null;
+  settledAt: string | null;
+  settledProgress: number | null;
+  settledOutcome: string | null;
+  habitLabels: { id: string; title: string }[];
+  templateKey: string | null;
+  revision: number;
+}): PersonalChallenge {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    kind: row.kind as PersonalChallenge["kind"],
+    habitIds: row.habitIds,
+    target: row.target,
+    unit: row.unit,
+    startDate: row.startDate,
+    endDate: row.endDate,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    cancelledAt: row.cancelledAt,
+    settledAt: row.settledAt,
+    settledProgress: row.settledProgress,
+    settledOutcome: row.settledOutcome === "completed" || row.settledOutcome === "expired" ? row.settledOutcome : null,
+    habitLabels: row.habitLabels ?? [],
+    templateKey: row.templateKey,
+    revision: row.revision,
+  };
+}
+
+export function personalChallengeToRow(userId: string, challenge: PersonalChallenge) {
+  return {
+    id: challenge.id,
+    userId,
+    name: challenge.name,
+    description: challenge.description,
+    kind: challenge.kind,
+    habitIds: challenge.habitIds,
+    target: challenge.target,
+    unit: challenge.unit,
+    startDate: challenge.startDate,
+    endDate: challenge.endDate,
+    createdAt: challenge.createdAt,
+    updatedAt: challenge.updatedAt,
+    cancelledAt: challenge.cancelledAt,
+    settledAt: challenge.settledAt,
+    settledProgress: challenge.settledProgress,
+    settledOutcome: challenge.settledOutcome,
+    habitLabels: challenge.habitLabels,
+    templateKey: challenge.templateKey,
+    revision: challenge.revision,
+  };
+}
 
 function completionFromRow(row: {
   id: string;
@@ -127,6 +196,7 @@ export async function loadNormalizedSave(
     questRows,
     seasonRows,
     progressActivityRows,
+    personalChallengeRows,
   ] = await Promise.all([
     database.select().from(habits).where(eq(habits.userId, userId)),
     database.select().from(habitCompletions).where(eq(habitCompletions.userId, userId)),
@@ -144,6 +214,7 @@ export async function loadNormalizedSave(
     database.select().from(userQuestArcs).where(eq(userQuestArcs.userId, userId)),
     database.select().from(seasonPasses).where(eq(seasonPasses.userId, userId)).limit(1),
     database.select().from(habitDayProgress).where(eq(habitDayProgress.userId, userId)),
+    database.select().from(personalChallenges).where(eq(personalChallenges.userId, userId)),
   ]);
 
   const ownedIds = new Set(ownedRows.map((row) => row.itemId));
@@ -167,6 +238,7 @@ export async function loadNormalizedSave(
       updatedAt: row.updatedAt,
     })),
     activeTimer: meta.activeTimer ?? null,
+    personalChallenges: personalChallengeRows.map((row) => personalChallengeFromRow(row)),
     completions: completionRows.map((row) => completionFromRow(row)),
     wallet: walletRows[0]
       ? {
@@ -323,6 +395,9 @@ export async function replaceNormalizedSave(
   const existingCompletionRows = isInitialCloudSeed
     ? []
     : await database.select().from(habitCompletions).where(eq(habitCompletions.userId, userId));
+  const existingPersonalRows = isInitialCloudSeed
+    ? []
+    : await database.select().from(personalChallenges).where(eq(personalChallenges.userId, userId));
   // Completions are owned like habits: a stale full-save must not drop days
   // the cloud already has (that was wiping streaks by 10+ days).
   const normalized = {
@@ -331,11 +406,16 @@ export async function replaceNormalizedSave(
       existingCompletionRows.map((row) => completionFromRow(row)),
       incoming.completions,
     ),
+    personalChallenges: mergePersonalChallengeLists(
+      existingPersonalRows.map((row) => personalChallengeFromRow(row)),
+      incoming.personalChallenges,
+    ).rows,
   };
 
   await database.transaction(async (tx) => {
   await tx.delete(habitCompletions).where(eq(habitCompletions.userId, userId));
   await tx.delete(habitDayProgress).where(eq(habitDayProgress.userId, userId));
+  await tx.delete(personalChallenges).where(eq(personalChallenges.userId, userId));
   await tx.delete(expHistory).where(eq(expHistory.userId, userId));
   await tx.delete(ownedShopItems).where(eq(ownedShopItems.userId, userId));
   await tx.delete(userAchievements).where(eq(userAchievements.userId, userId));
@@ -519,6 +599,12 @@ export async function replaceNormalizedSave(
     level: normalized.seasonPass.level,
     claimedLevels: normalized.seasonPass.claimedLevels,
   });
+
+  if (normalized.personalChallenges?.length) {
+    await tx.insert(personalChallenges).values(
+      normalized.personalChallenges.map((challenge) => personalChallengeToRow(userId, challenge)),
+    );
+  }
 
   if (normalized.dayProgress?.length) {
     await tx.insert(habitDayProgress).values(

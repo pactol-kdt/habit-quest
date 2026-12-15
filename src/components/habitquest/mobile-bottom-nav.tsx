@@ -98,7 +98,7 @@ export function MobileBottomNav() {
             const active = isYouTab
               ? youOpen || isYouPath(pathname)
               : tab.id === "rewards"
-                ? pathname === "/week" || pathname === "/season"
+                ? pathname === "/week" || pathname === "/season" || pathname === "/personal"
                 : tab.href === "/"
                   ? pathname === "/"
                   : pathname === tab.href || pathname.startsWith(`${tab.href}/`);

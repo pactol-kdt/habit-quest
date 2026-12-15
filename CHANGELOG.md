@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+## 0.21.0 - December 15, 2026 - Personal challenges
+
+### Added
+- Personal challenges sit beside official weekly and monthly challenges on Rewards. They are optional. Today is unchanged.
+- Challenge types: completion count, full-finish count, quantity, counter, duration, a group of habits, consistency, and a personal streak.
+- Templates prefill a goal. They do not create habits.
+- Informational labels only: a template name, First Personal Challenge, and Challenge Veteran on the fifth settled success. No character reward.
+
+### Rules
+- Progress comes from habit completions and measured day progress. A running timer does not count until its time is saved. The same finish counts once. A minimum-to-full upgrade does not add a second completion, and it does add one full finish.
+- A challenge starts today or on a future occurrence date, never on a completed earlier day. Activity already recorded today can count. Inclusive dates: a 7-day challenge that starts December 15 ends December 21.
+- Periods use the saved occurrence timezone. The next local day still opens at midnight. Switching timezone cannot create a second copy of the same activity or reopen a settled challenge result.
+- Reaching the target is provisional until the end date. Corrections, undos, and downgrades change an open challenge. After the end date the result is frozen. A later historical timer save does not change a frozen result and does not create a rewarded finish.
+- The screen changes the name and description. Cancel an open challenge to replace the goal, habits, or dates. Before the start date, an edit can still change those scoring fields. After the start, they stay locked. A settled challenge stays as history.
+- Consistency uses the existing schedule rules. Paused, archived, unknown, unscheduled, and future days are not eligible. An unfinished today stays open. Success needs at least 5 eligible days. A consistency challenge is at least 5 days long.
+- A streak counts only inside the challenge dates. Finishes before the start do not extend it.
+- Quantity and counter challenges use one habit and must match that habit's unit. Duration is stored in seconds. A later unit change keeps earlier matching activity and leaves the new unit out.
+- Limits: name 1–80 characters, description up to 300, 1–10 habits (a group needs at least 2), 5 open challenges, duration 1–90 days, start within the next 90 days.
+- Guest saves keep challenges without a save-version bump. Signed-in saves use schema revision 18, table `personal_challenges`. Existing rows are left in place. A full save does not delete challenges that exist only on the account.
+- Deleting a habit does not delete the challenge. Settled progress and the saved habit name remain. Unsettled progress follows the records that still exist.
+
 ## 0.20.1 - December 11, 2026 - Safer measured progress
 
 ### Fixed

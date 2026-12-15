@@ -4,6 +4,10 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "~/lib/db/schema";
 import { AUTH_RATE_BUCKETS_SQL } from "~/lib/auth/shared-rate-limit";
+import {
+  PERSONAL_CHALLENGES_SQL,
+  PERSONAL_CHALLENGES_USER_INDEX_SQL,
+} from "~/lib/db/personal-challenges-sql";
 import { generateUid } from "~/lib/v1/generate-uid";
 
 const DEFAULT_DATABASE_URL = "postgresql://postgres@127.0.0.1:5432/habitquest";
@@ -38,7 +42,7 @@ function needsSsl(connectionString: string) {
   }
 }
 
-const SCHEMA_REVISION = 17;
+const SCHEMA_REVISION = 18;
 
 type GlobalDb = {
   habitquestPgPool?: Pool;
@@ -634,6 +638,8 @@ async function runMigrations(database: ReturnType<typeof createDrizzle>) {
     if (!(await columnExists(client, "save_meta", "occurrence_time_zone"))) {
       await client.query(`ALTER TABLE save_meta ADD COLUMN occurrence_time_zone VARCHAR(80)`);
     }
+    await client.query(PERSONAL_CHALLENGES_SQL);
+    await client.query(PERSONAL_CHALLENGES_USER_INDEX_SQL);
 
     await client.query(AUTH_RATE_BUCKETS_SQL);
   } finally {
@@ -645,7 +651,7 @@ async function runMigrations(database: ReturnType<typeof createDrizzle>) {
 }
 
 /**
- * Applies schema revision 17 before a query borrows a client.
+ * Applies schema revision 18 before a query borrows a client.
  * Migration connects on its own and releases that client before this function
  * connects, so it does not call withPgClient again. Concurrent callers share
  * one migration promise. A failed migration clears the promise and the next

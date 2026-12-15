@@ -20,7 +20,8 @@ import type {
   PullSaveResult,
   PushSaveResult,
 } from "~/lib/v1/sync";
-import type { HabitFormValues, HabitQuestData, ShopCategory, UserSettings, CompletionReflectionRecord, HabitCompletion, HabitDayProgress, HabitTimerSession, StarterHabitKey } from "~/types/habitquest";
+import type { PersonalChallengeDraft } from "@habitquest/shared";
+import type { HabitFormValues, HabitQuestData, ShopCategory, UserSettings, CompletionReflectionRecord, HabitCompletion, HabitDayProgress, HabitTimerSession, PersonalChallenge, StarterHabitKey } from "~/types/habitquest";
 import { asCommand, v1Request } from "~/lib/v1/client";
 
 export async function signInRequest(email: string, password: string): Promise<AuthCommandResult> {
@@ -796,6 +797,50 @@ export async function saveCatalogAchievementRequest(input: Record<string, unknow
     return { ok: false as const, error: result.error };
   }
   return { ok: true as const };
+}
+
+export async function listPersonalChallengesRequest() {
+  const zone = clientTimeZone();
+  const query = zone ? `?timeZone=${encodeURIComponent(zone)}` : "";
+  const result = await v1Request<{ challenges: PersonalChallenge[]; updatedAt: string }>(
+    `/personal-challenges${query}`,
+  );
+  if (!result.ok) {
+    return { ok: false as const, error: result.error };
+  }
+  return { ok: true as const, challenges: result.data.challenges };
+}
+
+export async function createPersonalChallengeRequest(draft: PersonalChallengeDraft) {
+  const result = await v1Request<{ challenges: PersonalChallenge[] }>("/personal-challenges", {
+    json: { ...draft, timeZone: clientTimeZone() },
+  });
+  if (!result.ok) {
+    return { ok: false as const, error: result.error };
+  }
+  return { ok: true as const, challenges: result.data.challenges };
+}
+
+export async function updatePersonalChallengeRequest(challengeId: string, draft: PersonalChallengeDraft) {
+  const result = await v1Request<{ challenges: PersonalChallenge[] }>(
+    `/personal-challenges/${challengeId}`,
+    { method: "PATCH", json: { ...draft, timeZone: clientTimeZone() } },
+  );
+  if (!result.ok) {
+    return { ok: false as const, error: result.error };
+  }
+  return { ok: true as const, challenges: result.data.challenges };
+}
+
+export async function cancelPersonalChallengeRequest(challengeId: string, expectedRevision?: number) {
+  const result = await v1Request<{ challenges: PersonalChallenge[] }>(
+    `/personal-challenges/${challengeId}/cancel`,
+    { json: { expectedRevision, timeZone: clientTimeZone() } },
+  );
+  if (!result.ok) {
+    return { ok: false as const, error: result.error };
+  }
+  return { ok: true as const, challenges: result.data.challenges };
 }
 
 export async function resetCatalogFromBuiltinRequest() {

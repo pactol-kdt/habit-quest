@@ -203,6 +203,48 @@ export interface Challenge {
   reward: ChallengeReward;
 }
 
+/** Reward-free goals. Official weekly and monthly challenges stay on `Challenge`. */
+export type PersonalChallengeKind =
+  | "completion"
+  | "full-finish"
+  | "quantity"
+  | "counter"
+  | "duration"
+  | "group"
+  | "consistency"
+  | "streak";
+
+export interface PersonalChallengeHabitLabel {
+  id: string;
+  title: string;
+}
+
+/**
+ * A personal goal. Progress is derived from habit records.
+ * Settled fields freeze the result after the end date.
+ */
+export interface PersonalChallenge {
+  id: string;
+  name: string;
+  description: string;
+  kind: PersonalChallengeKind;
+  habitIds: string[];
+  /** Whole number. Quantity is thousandths. Duration is seconds. Consistency is a percent. */
+  target: number;
+  unit: string;
+  startDate: string;
+  endDate: string;
+  createdAt: string;
+  updatedAt: string;
+  cancelledAt: string | null;
+  settledAt: string | null;
+  settledProgress: number | null;
+  settledOutcome: "completed" | "expired" | null;
+  habitLabels: PersonalChallengeHabitLabel[];
+  templateKey: string | null;
+  revision: number;
+}
+
 export interface AchievementReward {
   coins: number;
   exp: number;
@@ -358,6 +400,8 @@ export interface HabitQuestData {
   dayProgress?: HabitDayProgress[];
   /** At most one duration timer for the save. */
   activeTimer?: HabitTimerSession | null;
+  /** Optional reward-free goals. Missing on older saves. */
+  personalChallenges?: PersonalChallenge[];
 }
 
 export interface HabitFormValues {

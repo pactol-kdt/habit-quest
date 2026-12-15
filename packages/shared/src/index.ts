@@ -13,6 +13,7 @@ export * from "./habit-crud-mutations";
 export * from "./shop-mutations";
 export * from "./reward-claim-mutations";
 export * from "./challenge-payout";
+export * from "./personal-challenges";
 export * from "./habit-lifecycle";
 export * from "./habit-mastery";
 export * from "./habit-tracking";

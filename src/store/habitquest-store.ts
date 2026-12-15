@@ -22,6 +22,10 @@ import {
   progressHabitRequest,
   upgradeHabitRequest,
   timerHabitRequest,
+  listPersonalChallengesRequest,
+  createPersonalChallengeRequest,
+  updatePersonalChallengeRequest,
+  cancelPersonalChallengeRequest,
   recordReflectionRequest,
   updateHabitRequest,
   updateSettingsRequest,
@@ -72,11 +76,17 @@ import {
 } from "~/lib/habitquest/rewards";
 import { createSeedData } from "~/lib/habitquest/seed";
 import {
+  applyCancelPersonalChallenge,
+  applyCreatePersonalChallenge,
   applyDayProgress,
+  applyEditPersonalChallenge,
   applyTimerCommand,
   applyUpgradeMinimumToFull,
+  mergePersonalChallengeLists,
   nextOperationId,
   selectStarterHabits,
+  settlePersonalChallenges,
+  type PersonalChallengeDraft,
   type TimerCommand,
 } from "@habitquest/shared";
 import {
@@ -84,6 +94,7 @@ import {
   saveHabitQuestData,
   cacheAuthUser,
   clearCachedAuthUser,
+  peekCachedAuthUser,
   setGuestPlayEnabled,
 } from "~/lib/habitquest/storage";
 import {
@@ -160,6 +171,18 @@ type HabitQuestStore = HabitQuestData & {
     },
   ) => { ok: true } | { ok: false; error: string; needsConfirm?: "downgrade" | "remove" };
   upgradeTodayFinish: (habitId: string) => { ok: true } | { ok: false; error: string };
+  createPersonalChallenge: (
+    draft: PersonalChallengeDraft,
+  ) => Promise<{ ok: true } | { ok: false; error: string }>;
+  updatePersonalChallenge: (
+    challengeId: string,
+    draft: PersonalChallengeDraft,
+  ) => Promise<{ ok: true } | { ok: false; error: string }>;
+  cancelPersonalChallenge: (
+    challengeId: string,
+    expectedRevision?: number,
+  ) => Promise<{ ok: true } | { ok: false; error: string }>;
+  refreshPersonalChallenges: () => Promise<void>;
   runTimer: (
     habitId: string,
     action: { type: "start" | "pause" | "resume" | "stop" | "cancel"; replace?: "save" | "cancel" },
@@ -450,6 +473,7 @@ function projectData(state: HabitQuestStore): HabitQuestData {
     seasonPass: state.seasonPass,
     dayProgress: state.dayProgress ?? [],
     activeTimer: state.activeTimer ?? null,
+    personalChallenges: state.personalChallenges ?? [],
   };
 }
 
@@ -1078,7 +1102,10 @@ export const useHabitQuestStore = create<HabitQuestStore>((set, get) => ({
       return;
     }
 
-    const data = loadHabitQuestData();
+    const loaded = loadHabitQuestData();
+    const data = peekCachedAuthUser()
+      ? loaded
+      : settlePersonalChallenges(loaded, getTodayDateKey(), new Date().toISOString()).data;
     const resolution = resolveGameState(data, { processDailyLogin: true });
     const persisted = persistData(resolution.data);
     const dismissed = get().dismissedSettlementThroughDate;
@@ -1724,6 +1751,126 @@ export const useHabitQuestStore = create<HabitQuestStore>((set, get) => ({
       get,
     );
     return { ok: true };
+  },
+  createPersonalChallenge: async (draft) => {
+    const snapshot = projectData(get());
+    const withId = { ...draft, id: draft.id ?? createId("pc") };
+    const mutation = applyCreatePersonalChallenge(snapshot, withId, new Date().toISOString(), getTodayDateKey());
+    if (!mutation.ok) {
+      set((current) => ({
+        ...current,
+        ...pushWarningState(current, "Couldn’t create challenge", mutation.error),
+      }));
+      return mutation;
+    }
+    const persisted = persistLocalOnly(mutation.data);
+    set((current) => ({ ...current, ...persisted }));
+    if (!get().authUser) {
+      return { ok: true };
+    }
+    const result = await createPersonalChallengeRequest(withId);
+    if (!result.ok) {
+      const rolled = persistLocalOnly(snapshot);
+      set((current) => ({
+        ...current,
+        ...rolled,
+        ...pushWarningState(current, "Couldn’t create challenge", result.error),
+      }));
+      return result;
+    }
+    const merged = mergePersonalChallengeLists(result.challenges, get().personalChallenges);
+    const next = persistLocalOnly({ ...projectData(get()), personalChallenges: merged.rows });
+    set((current) => ({ ...current, ...next }));
+    return { ok: true };
+  },
+  updatePersonalChallenge: async (challengeId, draft) => {
+    const snapshot = projectData(get());
+    const mutation = applyEditPersonalChallenge(
+      snapshot,
+      challengeId,
+      draft,
+      new Date().toISOString(),
+      getTodayDateKey(),
+    );
+    if (!mutation.ok) {
+      set((current) => ({
+        ...current,
+        ...pushWarningState(current, "Couldn’t update challenge", mutation.error),
+      }));
+      return mutation;
+    }
+    const persisted = persistLocalOnly(mutation.data);
+    set((current) => ({ ...current, ...persisted }));
+    if (!get().authUser) {
+      return { ok: true };
+    }
+    const result = await updatePersonalChallengeRequest(challengeId, draft);
+    if (!result.ok) {
+      const rolled = persistLocalOnly(snapshot);
+      set((current) => ({
+        ...current,
+        ...rolled,
+        ...pushWarningState(current, "Couldn’t update challenge", result.error),
+      }));
+      return result;
+    }
+    const merged = mergePersonalChallengeLists(result.challenges, get().personalChallenges);
+    const next = persistLocalOnly({ ...projectData(get()), personalChallenges: merged.rows });
+    set((current) => ({ ...current, ...next }));
+    return { ok: true };
+  },
+  cancelPersonalChallenge: async (challengeId, expectedRevision) => {
+    const snapshot = projectData(get());
+    const mutation = applyCancelPersonalChallenge(
+      snapshot,
+      challengeId,
+      new Date().toISOString(),
+      getTodayDateKey(),
+      expectedRevision,
+    );
+    if (!mutation.ok) {
+      set((current) => ({
+        ...current,
+        ...pushWarningState(current, "Couldn’t cancel challenge", mutation.error),
+      }));
+      return mutation;
+    }
+    const persisted = persistLocalOnly(mutation.data);
+    set((current) => ({ ...current, ...persisted }));
+    if (!get().authUser) {
+      return { ok: true };
+    }
+    const result = await cancelPersonalChallengeRequest(challengeId, expectedRevision);
+    if (!result.ok) {
+      const rolled = persistLocalOnly(snapshot);
+      set((current) => ({
+        ...current,
+        ...rolled,
+        ...pushWarningState(current, "Couldn’t cancel challenge", result.error),
+      }));
+      return result;
+    }
+    const merged = mergePersonalChallengeLists(result.challenges, get().personalChallenges);
+    const next = persistLocalOnly({ ...projectData(get()), personalChallenges: merged.rows });
+    set((current) => ({ ...current, ...next }));
+    return { ok: true };
+  },
+  refreshPersonalChallenges: async () => {
+    if (!get().authUser) {
+      const settled = settlePersonalChallenges(projectData(get()), getTodayDateKey(), new Date().toISOString());
+      if (settled.changed) {
+        const persisted = persistLocalOnly(settled.data);
+        set((current) => ({ ...current, ...persisted }));
+      }
+      return;
+    }
+    const result = await listPersonalChallengesRequest();
+    if (!result.ok) {
+      return;
+    }
+    const merged = mergePersonalChallengeLists(result.challenges, get().personalChallenges);
+    const next = persistLocalOnly({ ...projectData(get()), personalChallenges: merged.rows });
+    set((current) => ({ ...current, ...next }));
   },
   runTimer: (habitId, action) => {
     const state = get();

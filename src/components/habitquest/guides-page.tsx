@@ -25,6 +25,10 @@ const GUIDE_SECTIONS = [
     body: "Every lasting habit is trigger → motivation → response → reward. HabitQuest lets you design the loop: stack a trigger onto something you already do, name the motivation (identity or feeling), set a bare minimum response, then enjoy the intrinsic win plus level progress that lands when you tap Done.",
   },
   {
+    title: "Personal challenges",
+    body: "Rewards has a Personal tab for optional short goals. A goal can count finishes, full finishes, pages, reps, minutes, several habits, consistency, or a streak. It reads the habits you already log. Reaching it does not pay coins, experience, or mastery. Official weekly and monthly challenges still do. Today's activity can count, and earlier days do not. The final result is saved after the last day.",
+  },
+  {
     title: "Measured habits",
     body: "A habit can stay a simple check. It can also track pages, reps, or minutes. Progress is saved for that day and stays if you refresh. Reaching the target does not pay by itself. Tap the finish when you are ready. A minimum finish can be upgraded to a full finish later the same day, and that pays the difference once. A timer keeps time from the clock, not from a ticking counter. It belongs to the day you started it and does not roll into tomorrow. One timer runs at a time.",
   },

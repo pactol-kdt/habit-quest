@@ -127,6 +127,30 @@ export const habits = pgTable("habits", {
   updatedAt: varchar("updated_at", { length: 40 }).notNull(),
 });
 
+export const personalChallenges = pgTable("personal_challenges", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  userId: varchar("user_id", { length: 36 })
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 80 }).notNull(),
+  description: varchar("description", { length: 300 }).notNull().default(""),
+  kind: varchar("kind", { length: 32 }).notNull(),
+  habitIds: jsonb("habit_ids").$type<string[]>().notNull(),
+  target: integer("target").notNull(),
+  unit: varchar("unit", { length: 40 }).notNull().default(""),
+  startDate: varchar("start_date", { length: 10 }).notNull(),
+  endDate: varchar("end_date", { length: 10 }).notNull(),
+  createdAt: varchar("created_at", { length: 40 }).notNull(),
+  updatedAt: varchar("updated_at", { length: 40 }).notNull(),
+  cancelledAt: varchar("cancelled_at", { length: 40 }),
+  settledAt: varchar("settled_at", { length: 40 }),
+  settledProgress: integer("settled_progress"),
+  settledOutcome: varchar("settled_outcome", { length: 16 }),
+  habitLabels: jsonb("habit_labels").$type<{ id: string; title: string }[]>().notNull(),
+  templateKey: varchar("template_key", { length: 32 }),
+  revision: integer("revision").notNull(),
+});
+
 export const habitDayProgress = pgTable(
   "habit_day_progress",
   {
