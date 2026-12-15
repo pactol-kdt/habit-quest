@@ -82,7 +82,6 @@ import {
   applyEditPersonalChallenge,
   applyTimerCommand,
   applyUpgradeMinimumToFull,
-  mergePersonalChallengeLists,
   nextOperationId,
   selectStarterHabits,
   settlePersonalChallenges,
@@ -1778,8 +1777,7 @@ export const useHabitQuestStore = create<HabitQuestStore>((set, get) => ({
       }));
       return result;
     }
-    const merged = mergePersonalChallengeLists(result.challenges, get().personalChallenges);
-    const next = persistLocalOnly({ ...projectData(get()), personalChallenges: merged.rows });
+    const next = persistLocalOnly({ ...projectData(get()), personalChallenges: result.challenges });
     set((current) => ({ ...current, ...next }));
     return { ok: true };
   },
@@ -1814,8 +1812,7 @@ export const useHabitQuestStore = create<HabitQuestStore>((set, get) => ({
       }));
       return result;
     }
-    const merged = mergePersonalChallengeLists(result.challenges, get().personalChallenges);
-    const next = persistLocalOnly({ ...projectData(get()), personalChallenges: merged.rows });
+    const next = persistLocalOnly({ ...projectData(get()), personalChallenges: result.challenges });
     set((current) => ({ ...current, ...next }));
     return { ok: true };
   },
@@ -1850,8 +1847,7 @@ export const useHabitQuestStore = create<HabitQuestStore>((set, get) => ({
       }));
       return result;
     }
-    const merged = mergePersonalChallengeLists(result.challenges, get().personalChallenges);
-    const next = persistLocalOnly({ ...projectData(get()), personalChallenges: merged.rows });
+    const next = persistLocalOnly({ ...projectData(get()), personalChallenges: result.challenges });
     set((current) => ({ ...current, ...next }));
     return { ok: true };
   },
@@ -1868,8 +1864,7 @@ export const useHabitQuestStore = create<HabitQuestStore>((set, get) => ({
     if (!result.ok) {
       return;
     }
-    const merged = mergePersonalChallengeLists(result.challenges, get().personalChallenges);
-    const next = persistLocalOnly({ ...projectData(get()), personalChallenges: merged.rows });
+    const next = persistLocalOnly({ ...projectData(get()), personalChallenges: result.challenges });
     set((current) => ({ ...current, ...next }));
   },
   runTimer: (habitId, action) => {

@@ -26,7 +26,7 @@ const GUIDE_SECTIONS = [
   },
   {
     title: "Personal challenges",
-    body: "Rewards has a Personal tab for optional short goals. A goal can count finishes, full finishes, pages, reps, minutes, several habits, consistency, or a streak. It reads the habits you already log. Reaching it does not pay coins, experience, or mastery. Official weekly and monthly challenges still do. Today's activity can count, and earlier days do not. The final result is saved after the last day.",
+    body: "Rewards has a Personal tab for optional short goals. Create one from a plain-language goal: finish a habit, reach a measured total, build a streak, hold a consistency rate, or combine several habits. Templates are inside that flow and do not create habits. The target step offers quick choices and a suggested pace, and that pace does not change the habit. You can edit a challenge before it starts. After it starts, the goal stays put and you can still rename it. Reaching it does not pay coins, experience, or mastery. Official weekly and monthly challenges still do. Today's activity can count, and earlier days do not. The final result is saved after the last day.",
   },
   {
     title: "Measured habits",

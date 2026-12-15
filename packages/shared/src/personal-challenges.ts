@@ -125,6 +125,8 @@ export interface PersonalChallengeScore {
   status: "scheduled" | "active" | "reached" | "completed" | "expired" | "cancelled";
   /** Eligible occurrences for a consistency challenge. Null for other kinds. */
   eligible: number | null;
+  /** Ongoing eligible run. Set for streak challenges. Success uses `progress`, the best run. */
+  currentRun: number | null;
   met: boolean;
   notice: string | null;
   notices: string[];
@@ -363,7 +365,8 @@ export function scorePersonalChallenge(
       progress: challenge.settledProgress ?? 0,
       target: challenge.target,
       status,
-      eligible: challenge.kind === "consistency" ? null : null,
+      eligible: null,
+      currentRun: null,
       met: status === "completed",
       notice: null,
       notices,
@@ -376,6 +379,7 @@ export function scorePersonalChallenge(
       target: challenge.target,
       status: "scheduled",
       eligible: challenge.kind === "consistency" ? 0 : null,
+      currentRun: challenge.kind === "streak" ? 0 : null,
       met: false,
       notice: null,
       notices,
@@ -393,6 +397,7 @@ export function scorePersonalChallenge(
     target: challenge.target,
     status,
     eligible: scored.eligible,
+    currentRun: scored.currentRun,
     met,
     notice: notices[0] ?? null,
     notices,
@@ -470,8 +475,107 @@ export function personalChallengeDailyAverage(challenge: Pick<PersonalChallenge,
   if (!days) {
     return null;
   }
-  const perDay = Math.max(1, Math.ceil(challenge.target / days));
+  if (challenge.target < days) {
+    return "Any day in this period can count. This does not change the habit target.";
+  }
+  const perDay = Math.ceil(challenge.target / days);
   return `About ${formatPersonalAmount(challenge.kind, perDay, challenge.unit)} a day. This does not change the habit target.`;
+}
+
+export function personalChallengePace(
+  challenge: Pick<PersonalChallenge, "kind" | "target" | "startDate" | "endDate" | "unit">,
+  progress: number,
+  today: string,
+) {
+  if (challenge.kind === "consistency" || challenge.kind === "streak") {
+    return null;
+  }
+  if (!isDateKey(today) || today < challenge.startDate || today > challenge.endDate) {
+    return null;
+  }
+  const remaining = challenge.target - Math.max(0, Math.trunc(progress));
+  if (remaining <= 0) {
+    return null;
+  }
+  const days = inclusiveDateSpan(today, challenge.endDate);
+  if (!days) {
+    return null;
+  }
+  const perDay = Math.ceil(remaining / days);
+  if (perDay <= 1 && remaining < days) {
+    return null;
+  }
+  return `About ${formatPersonalAmount(challenge.kind, perDay, challenge.unit)} a day from here. This does not change the habit target.`;
+}
+
+export function scheduledOpportunityCount(habit: Habit, startDate: string, endDate: string) {
+  if (!isDateKey(startDate) || !isDateKey(endDate) || startDate > endDate) {
+    return 0;
+  }
+  const clock = shiftDateKey(endDate, 1);
+  let count = 0;
+  let guard = 0;
+  for (let date = startDate; date <= endDate && guard < 120; guard += 1) {
+    const facts = describeHabitDay(habit, date, null, clock);
+    if (facts.consistency === "completed" || facts.consistency === "missed") {
+      count += 1;
+    }
+    const next = shiftDateKey(date, 1);
+    if (next <= date) {
+      break;
+    }
+    date = next;
+  }
+  return count;
+}
+
+export function acceptSyncedPersonalChallenges(input: {
+  existing: PersonalChallenge[];
+  incoming: unknown;
+  habits: Habit[];
+  today: string;
+  initialSeed: boolean;
+}) {
+  const incomingRows = normalizePersonalChallenges(input.incoming);
+  if (input.initialSeed) {
+    return seedPersonalChallenges(incomingRows, input.habits);
+  }
+  if (incomingRows.length === 0) {
+    return input.existing;
+  }
+  const habits = input.habits;
+  const byId = new Map(input.existing.map((entry) => [entry.id, entry]));
+  const result = input.existing.map((entry) => ({ ...entry }));
+  for (const row of incomingRows) {
+    const current = byId.get(row.id);
+    if (!current) {
+      const created = acceptNewSyncedChallenge(result, row, habits, input.today);
+      if (created) {
+        result.push(created);
+        byId.set(created.id, created);
+      }
+      continue;
+    }
+    if (current.settledAt || current.cancelledAt) {
+      continue;
+    }
+    const index = result.findIndex((entry) => entry.id === current.id);
+    if (index < 0) {
+      continue;
+    }
+    if (input.today >= current.startDate) {
+      const renamed = renameOnly(current, row);
+      if (renamed) {
+        result[index] = renamed;
+      }
+      continue;
+    }
+    const edited = acceptScheduledEdit(result, current, row, habits, input.today);
+    if (edited) {
+      result[index] = edited;
+    }
+  }
+  return result;
 }
 
 export function validatePersonalChallengeDraft(
@@ -621,7 +725,7 @@ function scoreCompletions(
     progress += 1;
     contributions.push({ date: completion.date, habitId: completion.habitId, amount: 1 });
   }
-  return { progress, met: progress >= challenge.target, eligible: null, contributions };
+  return { progress, met: progress >= challenge.target, eligible: null, currentRun: null, contributions };
 }
 
 function scoreMeasured(
@@ -664,7 +768,7 @@ function scoreMeasured(
   if (incompatible) {
     notices.push("Some recorded activity uses a different unit and was left out.");
   }
-  return { progress, met: progress >= challenge.target, eligible: null, contributions };
+  return { progress, met: progress >= challenge.target, eligible: null, currentRun: null, contributions };
 }
 
 function scoreConsistency(
@@ -677,7 +781,7 @@ function scoreConsistency(
 ) {
   const habit = data.habits.find((entry) => entry.id === challenge.habitIds[0]);
   if (!habit) {
-    return { progress: 0, met: false, eligible: 0, contributions };
+    return { progress: 0, met: false, eligible: 0, currentRun: null, contributions };
   }
   let completed = 0;
   let missed = 0;
@@ -701,8 +805,10 @@ function scoreConsistency(
   if (eligible < PERSONAL_CHALLENGE_LIMITS.consistencyMinSample) {
     notices.push(`Consistency needs at least ${PERSONAL_CHALLENGE_LIMITS.consistencyMinSample} eligible days before it can succeed.`);
   }
-  const met = eligible >= PERSONAL_CHALLENGE_LIMITS.consistencyMinSample && progress >= challenge.target;
-  return { progress, met, eligible, contributions };
+  const met =
+    eligible >= PERSONAL_CHALLENGE_LIMITS.consistencyMinSample &&
+    completed * 100 >= challenge.target * eligible;
+  return { progress, met, eligible, currentRun: null, contributions };
 }
 
 function scoreStreak(
@@ -714,7 +820,7 @@ function scoreStreak(
 ) {
   const habit = data.habits.find((entry) => entry.id === challenge.habitIds[0]);
   if (!habit) {
-    return { progress: 0, met: false, eligible: null, contributions };
+    return { progress: 0, met: false, eligible: null, currentRun: 0, contributions };
   }
   let best = 0;
   let running = 0;
@@ -739,7 +845,7 @@ function scoreStreak(
     }
     date = next;
   }
-  return { progress: best, met: best >= challenge.target, eligible: null, contributions };
+  return { progress: best, met: best >= challenge.target, eligible: null, currentRun: running, contributions };
 }
 
 function frozenScore(
@@ -753,6 +859,7 @@ function frozenScore(
     target: challenge.target,
     status,
     eligible: null,
+    currentRun: null,
     met: status === "completed",
     notice: null,
     notices,
@@ -925,6 +1032,123 @@ function coercePersonalChallenge(value: unknown): PersonalChallenge | null {
 
 function joinUnit(amount: string, unit: string) {
   return unit ? `${amount} ${unit}` : amount;
+}
+
+function seedPersonalChallenges(rows: PersonalChallenge[], habits: Habit[]) {
+  const known = new Set(habits.map((habit) => habit.id));
+  const kept: PersonalChallenge[] = [];
+  let open = 0;
+  for (const row of rows) {
+    if (row.habitIds.some((id) => !known.has(id))) {
+      continue;
+    }
+    const isOpen = !row.cancelledAt && !row.settledAt;
+    if (isOpen && open >= PERSONAL_CHALLENGE_LIMITS.maxOpen) {
+      continue;
+    }
+    if (isOpen) {
+      open += 1;
+    }
+    kept.push({ ...row, revision: 1 });
+  }
+  return kept;
+}
+
+function acceptNewSyncedChallenge(
+  current: PersonalChallenge[],
+  row: PersonalChallenge,
+  habits: Habit[],
+  today: string,
+) {
+  if (row.settledAt || row.cancelledAt) {
+    return null;
+  }
+  const validated = validatePersonalChallengeDraft(challengeSave(habits, current), draftFrom(row), today, null);
+  if (!validated.ok) {
+    return null;
+  }
+  return {
+    ...validated.challenge,
+    id: row.id,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    cancelledAt: null,
+    settledAt: null,
+    settledProgress: null,
+    settledOutcome: null,
+    revision: 1,
+  };
+}
+
+function acceptScheduledEdit(
+  current: PersonalChallenge[],
+  existing: PersonalChallenge,
+  row: PersonalChallenge,
+  habits: Habit[],
+  today: string,
+) {
+  const validated = validatePersonalChallengeDraft(
+    challengeSave(habits, current),
+    draftFrom(row),
+    today,
+    existing,
+  );
+  if (!validated.ok) {
+    return null;
+  }
+  return {
+    ...existing,
+    ...validated.challenge,
+    id: existing.id,
+    createdAt: existing.createdAt,
+    updatedAt: row.updatedAt,
+    cancelledAt: null,
+    settledAt: null,
+    settledProgress: null,
+    settledOutcome: null,
+    revision: existing.revision + 1,
+  };
+}
+
+function renameOnly(current: PersonalChallenge, row: PersonalChallenge) {
+  const name = row.name.trim();
+  const description = row.description.trim();
+  if (
+    name.length < PERSONAL_CHALLENGE_LIMITS.nameMin ||
+    name.length > PERSONAL_CHALLENGE_LIMITS.nameMax ||
+    description.length > PERSONAL_CHALLENGE_LIMITS.descriptionMax
+  ) {
+    return null;
+  }
+  if (name === current.name && description === current.description) {
+    return null;
+  }
+  return {
+    ...current,
+    name,
+    description,
+    updatedAt: row.updatedAt,
+    revision: current.revision + 1,
+  };
+}
+
+function draftFrom(row: PersonalChallenge): PersonalChallengeDraft {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    kind: row.kind,
+    habitIds: row.habitIds,
+    target: row.target,
+    unit: row.unit,
+    startDate: row.startDate,
+    endDate: row.endDate,
+    templateKey: row.templateKey,
+  };
+}
+
+function challengeSave(habits: Habit[], challenges: PersonalChallenge[]) {
+  return { habits, personalChallenges: challenges } as HabitQuestData;
 }
 
 export function challengeEndDate(startDate: string, days: number) {

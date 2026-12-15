@@ -17,6 +17,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.21.1",
+    date: "December 15, 2026",
+    title: "Personal challenge experience",
+    changes: [
+      "Personal challenges open on the goal you are pursuing, with creation in its own guided step.",
+      "You choose a plain-language goal, such as finishing a habit, reaching a measured total, or building a streak.",
+      "The target step offers quick choices, a duration, and a suggested pace. That pace does not change the habit itself.",
+      "A scheduled challenge can be edited before it starts. After it starts, the goal stays fixed and the name can still change.",
+      "Reaching the goal is celebrated without coins or experience. The final result is still saved when the challenge ends.",
+    ],
+  },
+  {
     version: "0.21.0",
     date: "December 15, 2026",
     title: "Personal challenges",

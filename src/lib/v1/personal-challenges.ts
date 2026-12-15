@@ -134,10 +134,13 @@ async function withChallengeLock(
       if (!mutation.ok) {
         throw new Error(mutation.error);
       }
-      await tx.delete(personalChallenges).where(eq(personalChallenges.userId, userId));
+      const before = JSON.stringify(fresh.personalChallenges ?? []);
       const next = mutation.data.personalChallenges ?? [];
-      if (next.length) {
-        await tx.insert(personalChallenges).values(next.map((challenge) => personalChallengeToRow(userId, challenge)));
+      if (JSON.stringify(next) !== before) {
+        await tx.delete(personalChallenges).where(eq(personalChallenges.userId, userId));
+        if (next.length) {
+          await tx.insert(personalChallenges).values(next.map((challenge) => personalChallengeToRow(userId, challenge)));
+        }
       }
       return mutation.data;
     });

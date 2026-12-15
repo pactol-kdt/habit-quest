@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.21.1 - December 15, 2026 - Personal challenge experience
+
+### Changed
+- Personal challenges lead with the goals you are pursuing. Creation is a short guided flow instead of a form above the list.
+- Goals are phrased as completing a habit, reaching a measured total, building a streak, improving consistency, or combining habits. The eight scoring types are unchanged.
+- The target step uses quick choices, a duration, and a suggested pace. The pace does not change the habit's ordinary target.
+- Scheduled challenges can be edited before they start. Active goals stay locked, with the reason shown on the challenge. Cancelling asks for confirmation.
+- Reaching a goal shows a short success note once. It still pays nothing. The final result is saved when the period ends.
+- `npm run test:e2e` runs isolated Playwright checks against a local app and does not use existing browser profiles.
+
 ## 0.21.0 - December 15, 2026 - Personal challenges
 
 ### Added

@@ -1,13 +1,16 @@
 {
   "name": "frontend",
-  "version": "0.21.0",
+  "version": "0.21.1",
   "private": true,
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0 --port 3001",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit --pretty false",
     "test": "npx --yes tsx --test packages/shared/src/utils.test.ts packages/shared/src/habit-loop.test.ts packages/shared/src/habit-loop-actions.test.ts packages/shared/src/starter-habits.test.ts packages/shared/src/economy-balance.test.ts packages/shared/src/shop-mutations.test.ts packages/shared/src/save-integrity.test.ts packages/shared/src/day-settlement.test.ts packages/shared/src/rewards.test.ts packages/shared/src/pet.test.ts src/lib/habitquest/focused-api.test.ts src/lib/habitquest/game-patch.test.ts src/lib/habitquest/reminders.test.ts src/lib/habitquest/cosmetic-source.test.ts src/lib/habitquest/guest-handoff.test.ts src/lib/habitquest/changelog.test.ts src/lib/v1/http.test.ts src/lib/v1/measured-sync.test.ts src/lib/v1/tracking-http.test.ts src/hooks/dialog-focus.test.ts src/lib/v1/friend-rules.test.ts src/lib/auth/opaque-token.test.ts packages/shared/src/challenge-payout.test.ts packages/shared/src/habit-lifecycle.test.ts packages/shared/src/habit-mastery.test.ts packages/shared/src/habit-tracking.test.ts src/lib/auth/rate-limit.test.ts src/lib/auth/security-boundaries.test.ts src/lib/db/foundation-db.test.ts src/lib/db/tracking-concurrency.test.ts src/lib/db/personal-challenges-db.test.ts packages/shared/src/personal-challenges.test.ts src/lib/v1/personal-challenges-http.test.ts"
   },
@@ -26,6 +29,7 @@
     "zustand": "^5.0.13"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20",

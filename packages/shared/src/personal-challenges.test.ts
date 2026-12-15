@@ -5,11 +5,14 @@ import { inclusiveDateSpan, shiftDateKey } from "./habit-lifecycle.ts";
 import { masteryExpFromFinishCounts, finishCountsForHabit } from "./habit-mastery.ts";
 import { applyCompleteHabitForToday, applyUncompleteHabitForToday } from "./habit-mutations.ts";
 import {
+  acceptSyncedPersonalChallenges,
   applyCancelPersonalChallenge,
   applyCreatePersonalChallenge,
   applyEditPersonalChallenge,
   challengeEndDate,
   normalizePersonalChallenges,
+  personalChallengeDailyAverage,
+  personalChallengePace,
   personalChallengeRecognition,
   scorePersonalChallenge,
   settlePersonalChallenges,
@@ -680,5 +683,92 @@ describe("personal challenges", () => {
     ]);
     assert.equal(normalized.length, 1);
     assert.equal(normalized[0]?.name, "Guest goal");
+  });
+
+  it("does not treat a rounded consistency percent as success", () => {
+    const { data, habit } = withHabit();
+    const dates = ["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21"];
+    const created = applyCreatePersonalChallenge(addFinishes(data, dates.map((date) => finish(habit.id, date))), {
+      id: "pc_round01",
+      name: "Almost",
+      kind: "consistency",
+      habitIds: [habit.id],
+      target: 78,
+      startDate: TODAY,
+      endDate: "2026-12-23",
+    }, NOW, TODAY);
+    assert.equal(created.ok, true);
+    if (!created.ok) {
+      return;
+    }
+    const score = scorePersonalChallenge(created.data, created.challenge, "2026-12-24");
+    assert.equal(score.eligible, 9);
+    assert.equal(score.progress, 78);
+    assert.equal(score.met, false);
+    assert.equal(score.status, "expired");
+  });
+
+  it("keeps server scoring when a full save invents a result", () => {
+    const { data, habit } = withHabit();
+    const created = applyCreatePersonalChallenge(data, {
+      id: "pc_sync001",
+      name: "Read this week",
+      kind: "completion",
+      habitIds: [habit.id],
+      target: 3,
+      startDate: TODAY,
+      endDate: "2026-12-21",
+    }, NOW, TODAY);
+    assert.equal(created.ok, true);
+    if (!created.ok) {
+      return;
+    }
+    const forged = {
+      ...created.challenge,
+      name: "Renamed",
+      target: 1,
+      revision: 99,
+      settledAt: NOW,
+      settledOutcome: "completed" as const,
+      settledProgress: 3,
+    };
+    const kept = acceptSyncedPersonalChallenges({
+      existing: [created.challenge],
+      incoming: [forged],
+      habits: data.habits,
+      today: TODAY,
+      initialSeed: false,
+    });
+    assert.equal(kept.length, 1);
+    assert.equal(kept[0]?.target, 3);
+    assert.equal(kept[0]?.settledAt, null);
+    assert.equal(kept[0]?.name, "Renamed");
+    assert.equal(kept[0]?.revision, 2);
+
+    const seeded = acceptSyncedPersonalChallenges({
+      existing: [],
+      incoming: [{ ...created.challenge, settledAt: "2026-12-22T00:00:00.000Z", settledOutcome: "completed", settledProgress: 3 }],
+      habits: data.habits,
+      today: "2026-12-22",
+      initialSeed: true,
+    });
+    assert.equal(seeded[0]?.settledOutcome, "completed");
+    assert.equal(seeded[0]?.revision, 1);
+  });
+
+  it("does not turn one finish across a week into a daily quota", () => {
+    const challenge = {
+      kind: "completion" as const,
+      target: 1,
+      startDate: TODAY,
+      endDate: "2026-12-21",
+      unit: "",
+    };
+    assert.match(personalChallengeDailyAverage(challenge) ?? "", /Any day in this period/);
+    assert.equal(personalChallengePace(challenge, 0, TODAY), null);
+    assert.match(
+      personalChallengePace({ ...challenge, target: 14 }, 0, TODAY) ?? "",
+      /About 2 a day from here/,
+    );
   });
 });

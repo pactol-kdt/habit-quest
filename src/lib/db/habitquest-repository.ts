@@ -6,7 +6,7 @@ import { DEFAULT_REMINDER_LOCAL_TIME } from "@habitquest/shared";
 import type { HabitQuestCatalog } from "~/lib/habitquest/catalog";
 import { mergeCompletionsForFullSave } from "~/lib/habitquest/save-integrity";
 import { normalizeHabitQuestData } from "~/lib/habitquest/storage";
-import { mergePersonalChallengeLists } from "@habitquest/shared";
+import { acceptSyncedPersonalChallenges, dateKeyInTimeZone, getTodayDateKey, readTimeZone } from "@habitquest/shared";
 import { habitFromDbRow, habitToDbUpdate, habitToDbValues } from "~/lib/db/habit-record";
 import { db } from "~/lib/db";
 import { loadCatalogFromDb } from "~/lib/db/catalog-repository";
@@ -386,11 +386,18 @@ export async function replaceNormalizedSave(
     .where(eq(habits.userId, userId));
   const existingHabitIds = new Set(existingHabitRows.map((row) => row.id));
   const existingMeta = await database
-    .select({ userId: saveMeta.userId })
+    .select({ userId: saveMeta.userId, occurrenceTimeZone: saveMeta.occurrenceTimeZone })
     .from(saveMeta)
     .where(eq(saveMeta.userId, userId))
     .limit(1);
   const isInitialCloudSeed = existingHabitIds.size === 0 && existingMeta.length === 0;
+  const savedZone = existingMeta[0]?.occurrenceTimeZone
+    ? readTimeZone(existingMeta[0].occurrenceTimeZone)
+    : null;
+  const challengeToday = (savedZone ? dateKeyInTimeZone(new Date(), savedZone) : null) ?? getTodayDateKey();
+  const challengeHabits = incoming.habits.filter((habit) =>
+    isInitialCloudSeed ? true : existingHabitIds.has(habit.id),
+  );
 
   const existingCompletionRows = isInitialCloudSeed
     ? []
@@ -406,10 +413,13 @@ export async function replaceNormalizedSave(
       existingCompletionRows.map((row) => completionFromRow(row)),
       incoming.completions,
     ),
-    personalChallenges: mergePersonalChallengeLists(
-      existingPersonalRows.map((row) => personalChallengeFromRow(row)),
-      incoming.personalChallenges,
-    ).rows,
+    personalChallenges: acceptSyncedPersonalChallenges({
+      existing: existingPersonalRows.map((row) => personalChallengeFromRow(row)),
+      incoming: incoming.personalChallenges,
+      habits: challengeHabits,
+      today: challengeToday,
+      initialSeed: isInitialCloudSeed,
+    }),
   };
 
   await database.transaction(async (tx) => {

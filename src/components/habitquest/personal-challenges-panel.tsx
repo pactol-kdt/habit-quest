@@ -1,43 +1,36 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { motion } from "framer-motion";
+import { useEffect, useMemo, useState } from "react";
+import { ConfirmDialog } from "~/components/habitquest/confirm-dialog";
 import { GlassCard } from "~/components/habitquest/glass-card";
+import { PersonalChallengeFlow } from "~/components/habitquest/personal-challenge-flow";
 import {
-  PERSONAL_CHALLENGE_TEMPLATES,
-  challengeEndDate,
+  PERSONAL_CHALLENGE_LIMITS,
   formatPersonalAmount,
-  personalChallengeDailyAverage,
+  inclusiveDateSpan,
   personalChallengeHistory,
+  personalChallengePace,
   personalChallengeRecognition,
   scorePersonalChallenge,
   shiftDateKey,
-  trackingForDate,
-  type PersonalChallengeDraft,
+  type PersonalChallenge,
   type PersonalChallengeKind,
+  type PersonalChallengeScore,
 } from "@habitquest/shared";
 import { getTodayDateKey } from "~/lib/habitquest/utils";
 import { useHabitQuestStore } from "~/store/habitquest-store";
-import type { PersonalChallenge } from "~/types/habitquest";
-
-const KIND_LABELS: Record<PersonalChallengeKind, string> = {
-  completion: "Finishes",
-  "full-finish": "Full finishes",
-  quantity: "Quantity",
-  counter: "Counter",
-  duration: "Duration",
-  group: "Several habits",
-  consistency: "Consistency",
-  streak: "Habit streak",
-};
 
 const STATUS_LABELS = {
   scheduled: "Scheduled",
   active: "In progress",
-  reached: "Target reached",
+  reached: "Goal reached",
   completed: "Completed",
-  expired: "Ended",
+  expired: "Ended below target",
   cancelled: "Cancelled",
 } as const;
+
+type Board = "now" | "upcoming" | "history";
 
 export function PersonalChallengesPanel() {
   const habits = useHabitQuestStore((state) => state.habits);
@@ -49,6 +42,15 @@ export function PersonalChallengesPanel() {
   const updateChallenge = useHabitQuestStore((state) => state.updatePersonalChallenge);
   const cancelChallenge = useHabitQuestStore((state) => state.cancelPersonalChallenge);
   const today = getTodayDateKey();
+  const [board, setBoard] = useState<Board>("now");
+  const [creating, setCreating] = useState(false);
+  const [templatesFirst, setTemplatesFirst] = useState(false);
+  const [editing, setEditing] = useState<PersonalChallenge | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
   const data = useMemo(
     () => ({ habits, completions, dayProgress, personalChallenges: challenges }),
     [habits, completions, dayProgress, challenges],
@@ -57,547 +59,544 @@ export function PersonalChallengesPanel() {
     () =>
       challenges.map((challenge) => ({
         challenge,
-        score: scorePersonalChallenge(
-          { ...data, personalChallenges: challenges } as Parameters<typeof scorePersonalChallenge>[0],
-          challenge,
-          today,
-        ),
+        score: scorePersonalChallenge(data as Parameters<typeof scorePersonalChallenge>[0], challenge, today),
       })),
     [challenges, data, today],
   );
-  const open = scored.filter(({ score }) => score.status === "scheduled" || score.status === "active" || score.status === "reached");
-  const history = personalChallengeHistory(
-    { habits, completions, dayProgress, personalChallenges: challenges } as Parameters<typeof personalChallengeHistory>[0],
-    today,
-  );
+  const now = scored.filter(({ score }) => score.status === "active" || score.status === "reached");
+  const upcoming = scored.filter(({ score }) => score.status === "scheduled");
+  const history = personalChallengeHistory(data as Parameters<typeof personalChallengeHistory>[0], today);
+  const openCount = now.length + upcoming.length;
+  const slotsFull = openCount >= PERSONAL_CHALLENGE_LIMITS.maxOpen;
+  const detail = scored.find((entry) => entry.challenge.id === detailId) ?? null;
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
+  function openCreate(fromTemplate: boolean) {
+    if (slotsFull) {
+      return;
+    }
+    setTemplatesFirst(fromTemplate);
+    setEditing(null);
+    setCreating(true);
+  }
+
   return (
     <div className="grid min-w-0 gap-4">
-      <GlassCard>
-        <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">Personal</p>
-        <h2 className="section-title mt-1 text-2xl text-white">Your challenges</h2>
-        <p className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">
-          A short goal that follows habits you already track. It does not pay coins, experience, or mastery.
-        </p>
-      </GlassCard>
-      <ChallengeForm habits={habits} today={today} onCreate={createChallenge} />
-      <section className="grid gap-3" aria-label="Open personal challenges">
-        {open.length === 0 ? (
-          <p className="text-sm text-[var(--color-text-muted)]">No open personal challenges.</p>
-        ) : (
-          open.map(({ challenge, score }) => (
-            <ChallengeCard
-              key={challenge.id}
-              challenge={challenge}
-              score={score}
-              habits={habits}
-              onRename={(name, description) =>
-                updateChallenge(challenge.id, {
-                  name,
-                  description,
-                  kind: challenge.kind,
-                  habitIds: challenge.habitIds,
-                  target: challenge.target,
-                  unit: challenge.unit,
-                  startDate: challenge.startDate,
-                  endDate: challenge.endDate,
-                  expectedRevision: challenge.revision,
-                })
-              }
-              onCancel={() => cancelChallenge(challenge.id, challenge.revision)}
-            />
-          ))
-        )}
-      </section>
-      <GlassCard>
-        <h3 className="text-lg font-semibold text-white">History</h3>
-        {history.length === 0 ? (
-          <p className="mt-2 text-sm text-[var(--color-text-muted)]">Finished and cancelled challenges will appear here.</p>
-        ) : (
-          <ul className="mt-3 grid gap-3">
-            {history.map(({ challenge, score }) => (
-              <li key={challenge.id} className="min-w-0 border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
-                <p className="break-words font-medium text-white">{challenge.name}</p>
-                <p className="text-sm text-[var(--color-text-muted)]">
-                  {KIND_LABELS[challenge.kind]} · {challenge.startDate} to {challenge.endDate} · {STATUS_LABELS[score.status]}
-                </p>
-                <p className="text-sm tabular-nums text-white">
-                  {formatPersonalAmount(challenge.kind, score.progress, challenge.unit)} / {formatPersonalAmount(challenge.kind, challenge.target, challenge.unit)}
-                </p>
-                <p className="break-words text-sm text-[var(--color-text-muted)]">
-                  {(challenge.habitLabels.length ? challenge.habitLabels : challenge.habitIds.map((id) => ({ id, title: id })))
-                    .map((label) => label.title)
-                    .join(", ")}
-                </p>
-                {personalChallengeRecognition(challenges, challenge).length ? (
-                  <p className="text-sm text-[var(--color-text-muted)]">
-                    {personalChallengeRecognition(challenges, challenge).join(" · ")}
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </GlassCard>
-    </div>
-  );
-}
-
-function ChallengeForm({
-  habits,
-  today,
-  onCreate,
-}: {
-  habits: { id: string; title: string; archivedAt?: string | null; trackingPeriods?: Parameters<typeof trackingForDate>[0]["trackingPeriods"] }[];
-  today: string;
-  onCreate: (draft: PersonalChallengeDraft) => Promise<{ ok: true } | { ok: false; error: string }>;
-}) {
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [kind, setKind] = useState<PersonalChallengeKind>("completion");
-  const [habitIds, setHabitIds] = useState<string[]>([]);
-  const [targetText, setTargetText] = useState("7");
-  const [durationUnit, setDurationUnit] = useState<"minutes" | "hours">("hours");
-  const [startMode, setStartMode] = useState<"today" | "tomorrow" | "custom">("today");
-  const [customStart, setCustomStart] = useState(today);
-  const [dayMode, setDayMode] = useState<"7" | "14" | "30" | "90" | "custom">("7");
-  const [customDays, setCustomDays] = useState("7");
-  const [templateKey, setTemplateKey] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
-  const startDate = startMode === "today" ? today : startMode === "tomorrow" ? shiftDateKey(today, 1) : customStart;
-  const days = dayMode === "custom" ? Number(customDays) : Number(dayMode);
-  const endDate = challengeEndDate(startDate, Number.isInteger(days) ? days : 0);
-  const activeHabits = habits.filter((habit) => {
-    if (habit.archivedAt) {
-      return false;
-    }
-    if (kind !== "quantity" && kind !== "counter" && kind !== "duration") {
-      return true;
-    }
-    return trackingForDate(habit as Parameters<typeof trackingForDate>[0], startDate)?.kind === kind;
-  });
-  const selected = activeHabits.filter((habit) => habitIds.includes(habit.id));
-  const measured = selected[0] ? trackingForDate(selected[0] as Parameters<typeof trackingForDate>[0], startDate) : null;
-
-  function toggleHabit(id: string) {
-    setHabitIds((current) => {
-      if (current.includes(id)) {
-        return current.filter((entry) => entry !== id);
-      }
-      if (kind !== "completion" && kind !== "group") {
-        return [id];
-      }
-      return current.length >= 10 ? current : [...current, id];
-    });
-  }
-
-  function applyTemplate(key: string) {
-    const template = PERSONAL_CHALLENGE_TEMPLATES.find((entry) => entry.key === key);
-    if (!template) {
-      return;
-    }
-    setTemplateKey(template.key);
-    setName(template.name);
-    setKind(template.kind);
-    setDayMode(String(template.days) as "7" | "14" | "30");
-    setHabitIds([]);
-    if (template.kind === "duration") {
-      setTargetText("10");
-      setDurationUnit("hours");
-    } else if (template.kind === "quantity") {
-      setTargetText("100");
-    } else if (template.kind === "counter") {
-      setTargetText("500");
-    } else {
-      setTargetText("7");
-    }
-  }
-
-  const previewTarget = previewAmount(kind, targetText, durationUnit);
-  const preview = endDate && previewTarget.ok
-    ? personalChallengeDailyAverage({
-        kind,
-        target: previewTarget.value,
-        unit: kind === "duration" ? "seconds" : measured?.unit ?? "",
-        startDate,
-        endDate,
-      })
-    : null;
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    if (!endDate) {
-      setError("Choose a period from 1 to 90 days.");
-      return;
-    }
-    const parsed = previewAmount(kind, targetText, durationUnit);
-    if (!parsed.ok) {
-      setError(parsed.error);
-      return;
-    }
-    setPending(true);
-    const result = await onCreate({
-      name,
-      description,
-      kind,
-      habitIds,
-      target: parsed.value,
-      unit: kind === "quantity" || kind === "counter" ? measured?.unit ?? "" : undefined,
-      startDate,
-      endDate,
-      templateKey,
-    });
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    setName("");
-    setDescription("");
-    setHabitIds([]);
-    setTemplateKey(null);
-  }
-
-  return (
-    <GlassCard>
-      <h3 className="text-lg font-semibold text-white">New challenge</h3>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {PERSONAL_CHALLENGE_TEMPLATES.map((template) => (
-          <button
-            key={template.key}
-            type="button"
-            className="min-h-11 rounded-full border border-white/10 px-3 text-sm text-white hover:bg-white/5"
-            onClick={() => applyTemplate(template.key)}
-          >
-            {template.name}
-          </button>
-        ))}
-      </div>
-      <form className="mt-4 grid gap-3" onSubmit={submit}>
-        <label className="grid gap-1 text-sm text-[var(--color-text-muted)]">
-          Name
-          <input
-            value={name}
-            maxLength={80}
-            required
-            onChange={(event) => setName(event.target.value)}
-            className="min-h-11 rounded-xl border border-white/10 bg-black/20 px-3 text-white"
-          />
-        </label>
-        <label className="grid gap-1 text-sm text-[var(--color-text-muted)]">
-          Type
-          <select
-            value={kind}
-            onChange={(event) => {
-              setKind(event.target.value as PersonalChallengeKind);
-              setHabitIds([]);
-            }}
-            className="min-h-11 rounded-xl border border-white/10 bg-black/20 px-3 text-white"
-          >
-            {(Object.keys(KIND_LABELS) as PersonalChallengeKind[]).map((entry) => (
-              <option key={entry} value={entry}>
-                {KIND_LABELS[entry]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <fieldset className="grid gap-2">
-          <legend className="text-sm text-[var(--color-text-muted)]">Habits</legend>
-          {activeHabits.length === 0 ? (
-            <p className="text-sm text-[var(--color-text-muted)]">
-              {kind === "quantity" || kind === "counter" || kind === "duration"
-                ? "No habit uses this measurement yet. A template does not create one for you."
-                : "Create a habit first. A template does not create one for you."}
-            </p>
-          ) : (
-            activeHabits.map((habit) => (
-              <label key={habit.id} className="flex min-h-11 items-center gap-2 text-sm text-white">
-                <input
-                  type="checkbox"
-                  checked={habitIds.includes(habit.id)}
-                  onChange={() => toggleHabit(habit.id)}
-                />
-                <span className="break-words">{habit.title}</span>
-              </label>
-            ))
-          )}
-        </fieldset>
-        <label className="grid gap-1 text-sm text-[var(--color-text-muted)]">
-          {kind === "consistency" ? "Percent of eligible days" : kind === "duration" ? "Duration" : "Target"}
-          <input
-            inputMode="decimal"
-            value={targetText}
-            onChange={(event) => setTargetText(event.target.value)}
-            className="min-h-11 rounded-xl border border-white/10 bg-black/20 px-3 text-white"
-          />
-        </label>
-        {kind === "duration" ? (
-          <label className="grid gap-1 text-sm text-[var(--color-text-muted)]">
-            Duration unit
-            <select
-              value={durationUnit}
-              onChange={(event) => setDurationUnit(event.target.value as "minutes" | "hours")}
-              className="min-h-11 rounded-xl border border-white/10 bg-black/20 px-3 text-white"
-            >
-              <option value="minutes">Minutes</option>
-              <option value="hours">Hours</option>
-            </select>
-          </label>
-        ) : null}
-        {kind === "quantity" || kind === "counter" ? (
-          <p className="text-sm text-[var(--color-text-muted)]">
-            Unit: {measured?.unit || "Choose a habit that uses this measurement."}
-          </p>
-        ) : null}
-        {kind === "consistency" ? (
-          <p className="text-sm text-[var(--color-text-muted)]">
-            Success needs at least 5 eligible scheduled days. Paused, archived, unknown, and future days stay out. An unfinished today stays open.
-          </p>
-        ) : null}
-        <label className="grid gap-1 text-sm text-[var(--color-text-muted)]">
-          Starts
-          <select
-            value={startMode}
-            onChange={(event) => setStartMode(event.target.value as "today" | "tomorrow" | "custom")}
-            className="min-h-11 rounded-xl border border-white/10 bg-black/20 px-3 text-white"
-          >
-            <option value="today">Today</option>
-            <option value="tomorrow">Tomorrow</option>
-            <option value="custom">Another future date</option>
-          </select>
-        </label>
-        {startMode === "custom" ? (
-          <label className="grid gap-1 text-sm text-[var(--color-text-muted)]">
-            Start date
-            <input
-              type="date"
-              value={customStart}
-              min={today}
-              onChange={(event) => setCustomStart(event.target.value)}
-              className="min-h-11 rounded-xl border border-white/10 bg-black/20 px-3 text-white"
-            />
-          </label>
-        ) : null}
-        <label className="grid gap-1 text-sm text-[var(--color-text-muted)]">
-          Length
-          <select
-            value={dayMode}
-            onChange={(event) => setDayMode(event.target.value as "7" | "14" | "30" | "90" | "custom")}
-            className="min-h-11 rounded-xl border border-white/10 bg-black/20 px-3 text-white"
-          >
-            <option value="7">7 days</option>
-            <option value="14">14 days</option>
-            <option value="30">30 days</option>
-            <option value="90">90 days</option>
-            <option value="custom">Custom</option>
-          </select>
-        </label>
-        {dayMode === "custom" ? (
-          <label className="grid gap-1 text-sm text-[var(--color-text-muted)]">
-            Days
-            <input
-              inputMode="numeric"
-              value={customDays}
-              onChange={(event) => setCustomDays(event.target.value)}
-              className="min-h-11 rounded-xl border border-white/10 bg-black/20 px-3 text-white"
-            />
-          </label>
-        ) : null}
-        <label className="grid gap-1 text-sm text-[var(--color-text-muted)]">
-          Description
-          <textarea
-            value={description}
-            maxLength={300}
-            onChange={(event) => setDescription(event.target.value)}
-            className="min-h-24 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-white"
-          />
-        </label>
-        <div className="rounded-xl bg-white/5 p-3 text-sm text-[var(--color-text-muted)]">
-          <p className="text-white">
-            {startDate} to {endDate ?? "—"}
-          </p>
-          <p>
-            {previewTarget.ok
-              ? formatPersonalAmount(kind, previewTarget.value, kind === "duration" ? "seconds" : measured?.unit ?? "")
-              : previewTarget.error}
-          </p>
-          {preview ? <p>{preview}</p> : null}
-          <p>Activity already recorded today can count. Earlier days do not.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="section-title text-2xl text-white sm:text-3xl">Personal challenges</h2>
+          <p className="mt-1 text-sm text-[var(--color-text-muted)]">{openCount} of 5 challenge slots in use</p>
         </div>
-        {error ? (
-          <p role="alert" className="text-sm text-red-200">
-            {error}
-          </p>
-        ) : null}
         <button
-          type="submit"
-          disabled={pending}
-          className="min-h-11 rounded-full bg-white/10 px-4 text-sm text-white disabled:opacity-60"
+          type="button"
+          disabled={slotsFull}
+          onClick={() => openCreate(false)}
+          className="min-h-11 rounded-full bg-white/10 px-4 text-sm text-white disabled:opacity-50"
         >
-          {pending ? "Saving…" : "Create challenge"}
+          Create a challenge
         </button>
-      </form>
-    </GlassCard>
+      </div>
+      {slotsFull ? (
+        <p className="text-sm text-[var(--color-text-muted)]">
+          All 5 slots are in use, including scheduled and reached challenges. Finish or cancel one before starting another.
+        </p>
+      ) : null}
+
+      {challenges.length === 0 ? (
+        <GlassCard>
+          <h3 className="text-xl text-white">Your next adventure starts here.</h3>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--color-text-muted)]">
+            Create a personal challenge from habits you already track. Set a goal, follow your progress, and keep the result when you are done.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" className="min-h-11 rounded-full bg-white/10 px-4 text-sm text-white" onClick={() => openCreate(false)}>
+              Create a challenge
+            </button>
+            <button type="button" className="min-h-11 rounded-full px-4 text-sm text-white hover:bg-white/5" onClick={() => openCreate(true)}>
+              Explore templates
+            </button>
+          </div>
+        </GlassCard>
+      ) : (
+        <>
+          <div role="tablist" aria-label="Challenge lists" className="flex flex-wrap gap-2">
+            {(
+              [
+                ["now", "Now"],
+                ["upcoming", "Upcoming"],
+                ["history", "History"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={board === id}
+                className={board === id ? "min-h-11 rounded-full bg-white/10 px-4 text-sm text-white" : "min-h-11 rounded-full px-4 text-sm text-[var(--color-text-muted)] hover:bg-white/5"}
+                onClick={() => setBoard(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {board === "now" ? (
+            now.length === 0 ? (
+              <p className="text-sm text-[var(--color-text-muted)]">Nothing is underway. Start a challenge, or check Upcoming.</p>
+            ) : (
+              <div className="grid gap-3">
+                {now.map((entry) => (
+                  <ChallengeCard key={entry.challenge.id} {...entry} today={today} onOpen={() => { setConfirmCancel(false); setDetailId(entry.challenge.id); }} />
+                ))}
+              </div>
+            )
+          ) : null}
+          {board === "upcoming" ? (
+            upcoming.length === 0 ? (
+              <p className="text-sm text-[var(--color-text-muted)]">Nothing is waiting to start. A new challenge can begin tomorrow.</p>
+            ) : (
+              <div className="grid gap-3">
+                {upcoming.map((entry) => (
+                  <ChallengeCard key={entry.challenge.id} {...entry} today={today} onOpen={() => { setConfirmCancel(false); setDetailId(entry.challenge.id); }} />
+                ))}
+              </div>
+            )
+          ) : null}
+          {board === "history" ? (
+            <HistoryList
+              history={history}
+              challenges={challenges}
+              onOpen={(id) => {
+                setConfirmCancel(false);
+                setDetailId(id);
+              }}
+            />
+          ) : null}
+        </>
+      )}
+
+      <PersonalChallengeFlow
+        open={creating || editing !== null}
+        onClose={() => {
+          setCreating(false);
+          setEditing(null);
+          setTemplatesFirst(false);
+        }}
+        habits={habits}
+        today={today}
+        challenge={editing}
+        preferTemplates={templatesFirst}
+        completions={completions}
+        dayProgress={dayProgress}
+        personalChallenges={challenges}
+        onSubmit={(draft) => (editing ? updateChallenge(editing.id, draft) : createChallenge(draft))}
+      />
+      <ConfirmDialog
+        open={detail !== null}
+        title={detail?.challenge.name ?? "Challenge"}
+        onClose={() => {
+          setDetailId(null);
+          setConfirmCancel(false);
+          setActionError(null);
+        }}
+      >
+        {detail && confirmCancel ? (
+          <div className="mt-3 grid gap-3">
+            <p className="text-sm leading-6 text-[var(--color-text-muted)]">
+              This challenge will stop here and stay in your history. The habits you already logged stay as they are, including any coins or experience they earned on their own.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="min-h-11 rounded-full px-4 text-sm text-white hover:bg-white/5" onClick={() => setConfirmCancel(false)}>
+                Keep it
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                className="min-h-11 rounded-full bg-white/10 px-4 text-sm text-white disabled:opacity-60"
+                onClick={() => {
+                  setBusy(true);
+                  void cancelChallenge(detail.challenge.id, detail.challenge.revision).then((result) => {
+                    setBusy(false);
+                    if (!result.ok) {
+                      setActionError(result.error);
+                      return;
+                    }
+                    setDetailId(null);
+                    setConfirmCancel(false);
+                    setBoard("history");
+                  });
+                }}
+              >
+                {busy ? "Cancelling…" : "Cancel challenge"}
+              </button>
+            </div>
+          </div>
+        ) : detail ? (
+          <ChallengeDetail
+            challenge={detail.challenge}
+            score={detail.score}
+            today={today}
+            habits={habits}
+            challenges={challenges}
+            busy={busy}
+            error={actionError}
+            onRename={(name, description) => {
+              setBusy(true);
+              return updateChallenge(detail.challenge.id, {
+                name,
+                description,
+                kind: detail.challenge.kind,
+                habitIds: detail.challenge.habitIds,
+                target: detail.challenge.target,
+                unit: detail.challenge.unit,
+                startDate: detail.challenge.startDate,
+                endDate: detail.challenge.endDate,
+                expectedRevision: detail.challenge.revision,
+              }).then((result) => {
+                setBusy(false);
+                setActionError(result.ok ? null : result.error);
+                return result;
+              });
+            }}
+            onEdit={() => {
+              setEditing(detail.challenge);
+              setDetailId(null);
+            }}
+            onAskCancel={() => setConfirmCancel(true)}
+          />
+        ) : null}
+      </ConfirmDialog>
+    </div>
   );
 }
 
 function ChallengeCard({
   challenge,
   score,
-  habits,
-  onRename,
-  onCancel,
+  today,
+  onOpen,
 }: {
   challenge: PersonalChallenge;
-  score: ReturnType<typeof scorePersonalChallenge>;
-  habits: { id: string; title: string; archivedAt?: string | null }[];
-  onRename: (name: string, description: string) => Promise<{ ok: true } | { ok: false; error: string }>;
-  onCancel: () => Promise<{ ok: true } | { ok: false; error: string }>;
+  score: PersonalChallengeScore;
+  today: string;
+  onOpen: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState(challenge.name);
-  const [description, setDescription] = useState(challenge.description);
-  const [error, setError] = useState<string | null>(null);
   const width = challenge.target > 0 ? Math.min(100, Math.round((score.progress / challenge.target) * 100)) : 0;
   const current = formatPersonalAmount(challenge.kind, score.progress, challenge.unit);
   const goal = formatPersonalAmount(challenge.kind, challenge.target, challenge.unit);
-  const labels = challenge.habitLabels.length
-    ? challenge.habitLabels
-    : challenge.habitIds.map((id) => ({ id, title: habits.find((habit) => habit.id === id)?.title ?? id }));
+  const celebrate = useReachedOnce(challenge.id, score.status === "reached");
+  const markers = score.target > 0 && score.target <= 12 && (challenge.kind === "completion" || challenge.kind === "full-finish" || challenge.kind === "group" || challenge.kind === "streak");
 
   return (
     <GlassCard>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs uppercase tracking-[0.22em] text-[var(--color-text-muted)]">{KIND_LABELS[challenge.kind]}</p>
-          <h3 className="break-words text-lg font-semibold text-white">{challenge.name}</h3>
+      <div className="flex items-start gap-3">
+        <ChallengeMark kind={challenge.kind} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="break-words text-lg font-semibold text-white">{challenge.name}</h3>
+            <p className="shrink-0 text-sm text-white">{STATUS_LABELS[score.status]}</p>
+          </div>
+          <p className="mt-1 break-words text-sm text-[var(--color-text-muted)]">{objective(challenge)}</p>
         </div>
-        <p className="shrink-0 text-sm text-white">{STATUS_LABELS[score.status]}</p>
       </div>
-      <p className="mt-2 text-sm tabular-nums text-white">
+      {score.status === "reached" ? (
+        <motion.p
+          className="mt-3 text-sm text-white"
+          initial={celebrate ? { opacity: 0, y: 4 } : false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45 }}
+        >
+          Goal reached. Your final result is recorded when the challenge ends.
+          {challenge.kind === "consistency" ? " Later eligible days can still change this percentage." : ""}
+        </motion.p>
+      ) : null}
+      <p className="mt-3 text-sm tabular-nums text-white">
         <span className="sr-only">Progress </span>
-        {current} / {goal}
+        {progressLine(challenge, score, current, goal)}
       </p>
-      <div
-        className="mt-2 h-2 overflow-hidden rounded-full bg-white/10"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={challenge.target}
-        aria-valuenow={score.progress}
-        aria-valuetext={`${current} of ${goal}. ${STATUS_LABELS[score.status]}.`}
-        aria-label={challenge.name}
-      >
-        <div className="hq-fill-accent h-full" style={{ width: `${width}%` }} />
-      </div>
-      <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-        {challenge.startDate} to {challenge.endDate}
-        {score.eligible !== null ? ` · ${score.eligible} eligible days` : ""}
-      </p>
-      <p className="break-words text-sm text-[var(--color-text-muted)]">
+      {markers ? (
+        <div className="mt-2 flex flex-wrap gap-1" aria-hidden="true">
+          {Array.from({ length: score.target }, (_, index) => (
+            <span key={index} className={index < Math.min(score.progress, score.target) ? "h-2.5 w-2.5 rounded-full bg-cyan-200" : "h-2.5 w-2.5 rounded-full bg-white/15"} />
+          ))}
+        </div>
+      ) : (
+        <div
+          className="mt-2 h-2 overflow-hidden rounded-full bg-white/10"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={challenge.target}
+          aria-valuenow={Math.max(0, score.progress)}
+          aria-valuetext={`${progressLine(challenge, score, current, goal)}. ${STATUS_LABELS[score.status]}.`}
+          aria-label={challenge.name}
+        >
+          <div className="hq-fill-accent h-full" style={{ width: `${width}%` }} />
+        </div>
+      )}
+      <p className="mt-2 text-sm text-[var(--color-text-muted)]">{timeLine(challenge, today)}</p>
+      <Guidance challenge={challenge} score={score} today={today} />
+      <button type="button" className="mt-3 min-h-11 rounded-full px-3 text-sm text-white hover:bg-white/5" onClick={onOpen}>
+        Details
+      </button>
+    </GlassCard>
+  );
+}
+
+function Guidance({
+  challenge,
+  score,
+  today,
+}: {
+  challenge: PersonalChallenge;
+  score: PersonalChallengeScore;
+  today: string;
+}) {
+  const pace = personalChallengePace(challenge, score.progress, today);
+  const remaining = Math.max(0, challenge.target - score.progress);
+  return (
+    <div className="mt-1 grid gap-1 text-sm text-[var(--color-text-muted)]">
+      {score.notices.map((notice) => (
+        <p key={notice}>{notice}</p>
+      ))}
+      {challenge.kind === "consistency" && score.eligible !== null ? (
+        <p>
+          {score.contributions.length} of {score.eligible} eligible occurrences completed. Target {challenge.target}%.
+          {score.eligible < 5 ? " More eligible days are needed before this can succeed." : ""}
+        </p>
+      ) : null}
+      {challenge.kind === "streak" ? (
+        <p>Best run {score.progress} of {challenge.target}. Current run {score.currentRun ?? 0}. Rest days stay out of the run.</p>
+      ) : null}
+      {remaining > 0 && score.status === "active" && challenge.kind !== "consistency" && challenge.kind !== "streak" ? (
+        <p>{formatPersonalAmount(challenge.kind, remaining, challenge.unit)} remaining.</p>
+      ) : null}
+      {pace && score.status === "active" ? <p>{pace}</p> : null}
+    </div>
+  );
+}
+
+function ChallengeDetail({
+  challenge,
+  score,
+  today,
+  habits,
+  challenges,
+  busy,
+  error,
+  onRename,
+  onEdit,
+  onAskCancel,
+}: {
+  challenge: PersonalChallenge;
+  score: PersonalChallengeScore;
+  today: string;
+  habits: { id: string; title: string; archivedAt?: string | null }[];
+  challenges: PersonalChallenge[];
+  busy: boolean;
+  error: string | null;
+  onRename: (name: string, description: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  onEdit: () => void;
+  onAskCancel: () => void;
+}) {
+  const [name, setName] = useState(challenge.name);
+  const [description, setDescription] = useState(challenge.description);
+  const labels = challenge.habitLabels.length
+    ? challenge.habitLabels
+    : challenge.habitIds.map((id) => ({ id, title: habits.find((habit) => habit.id === id)?.title ?? "Linked habit" }));
+  const settled = score.status === "completed" || score.status === "expired" || score.status === "cancelled";
+  const groups = contributionGroups(challenge, score);
+
+  return (
+    <div className="mt-3 grid max-h-[65vh] gap-3 overflow-y-auto pr-1 text-sm text-[var(--color-text-muted)]">
+      <p className="text-white">{STATUS_LABELS[score.status]} · {timeLine(challenge, today)}</p>
+      <p className="text-white">{objective(challenge)}</p>
+      {challenge.description ? <p className="break-words">{challenge.description}</p> : null}
+      <p>{challenge.startDate} through {challenge.endDate}</p>
+      <p className="break-words">
         {labels.map((label) => {
           const habit = habits.find((entry) => entry.id === label.id);
           return habit?.archivedAt ? `${label.title} (archived)` : label.title;
         }).join(", ")}
       </p>
-      {score.notices.map((notice) => (
-        <p key={notice} className="mt-1 text-sm text-[var(--color-text-muted)]">
-          {notice}
-        </p>
-      ))}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className="min-h-11 rounded-full px-3 text-sm text-white hover:bg-white/5" onClick={() => setOpen((value) => !value)}>
-          {open ? "Hide details" : "Details"}
-        </button>
-        <button
-          type="button"
-          className="min-h-11 rounded-full px-3 text-sm text-white hover:bg-white/5"
-          onClick={() => void onCancel().then((result) => setError(result.ok ? null : result.error))}
-        >
-          Cancel challenge
-        </button>
-      </div>
-      {open ? (
-        <div className="mt-3 grid gap-3">
-          {challenge.description ? <p className="break-words text-sm text-[var(--color-text-muted)]">{challenge.description}</p> : null}
-          <p className="text-sm text-[var(--color-text-muted)]">
-            {score.status === "scheduled"
-              ? "The name and description can change. The goal, habits, and dates stay as created. Cancel it if you want a different goal."
-              : score.status === "reached"
-                ? "The target is met. A later correction can bring it back down until the last day. The goal itself stays locked."
-                : "The goal, habits, and dates are locked. You can still change the name and description, or cancel it and create another. The final result is saved after the last day."}
-          </p>
-          {score.contributions.length ? (
-            <ul className="grid gap-1 text-sm text-[var(--color-text-muted)]">
-              {score.contributions.slice(0, 30).map((entry) => (
-                <li key={`${entry.habitId}-${entry.date}-${entry.amount}`}>
-                  {entry.date}: {formatPersonalAmount(challenge.kind, entry.amount, challenge.unit)}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-[var(--color-text-muted)]">No contribution in this period yet.</p>
-          )}
-          <form
-            className="grid gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void onRename(name, description).then((result) => setError(result.ok ? null : result.error));
-            }}
-          >
-            <label className="grid gap-1 text-sm text-[var(--color-text-muted)]">
-              Name
-              <input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} className="min-h-11 rounded-xl border border-white/10 bg-black/20 px-3 text-white" />
-            </label>
-            <label className="grid gap-1 text-sm text-[var(--color-text-muted)]">
-              Description
-              <textarea value={description} maxLength={300} onChange={(event) => setDescription(event.target.value)} className="min-h-20 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-white" />
-            </label>
-            <button type="submit" className="min-h-11 rounded-full bg-white/10 px-4 text-sm text-white">
-              Save name
-            </button>
-          </form>
+      <Guidance challenge={challenge} score={score} today={today} />
+      {personalChallengeRecognition(challenges, challenge).length ? (
+        <p>{personalChallengeRecognition(challenges, challenge).join(" · ")}</p>
+      ) : null}
+      {groups.length ? (
+        <div>
+          <p className="text-white">Recorded in this period</p>
+          <ul className="mt-1 grid gap-1">
+            {groups.map((group) => (
+              <li key={group.label} className="break-words">{group.label}: {group.amount}</li>
+            ))}
+          </ul>
         </div>
+      ) : (
+        <p>No recorded contribution in this period yet.</p>
+      )}
+      {score.status === "scheduled" ? (
+        <p>You can still change the goal, habits, and dates before it starts.</p>
       ) : null}
-      {error ? (
-        <p role="alert" className="mt-2 text-sm text-red-200">
-          {error}
-        </p>
+      {score.status === "active" || score.status === "reached" ? (
+        <p>The goal is locked because this challenge has already started. You can rename it, or cancel it and create another.</p>
       ) : null}
-    </GlassCard>
+      {!settled ? (
+        <form
+          className="grid gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void onRename(name, description);
+          }}
+        >
+          <label className="grid gap-1">
+            Name
+            <input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} className="min-h-11 rounded-xl border border-white/10 bg-black/20 px-3 text-white" />
+          </label>
+          <label className="grid gap-1">
+            Note
+            <textarea value={description} maxLength={300} onChange={(event) => setDescription(event.target.value)} className="min-h-20 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-white" />
+          </label>
+          <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-white/10 px-4 text-sm text-white disabled:opacity-60">
+            {busy ? "Saving…" : "Save name"}
+          </button>
+        </form>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        {score.status === "scheduled" ? (
+          <button type="button" className="min-h-11 rounded-full px-3 text-white hover:bg-white/5" onClick={onEdit}>
+            Edit goal
+          </button>
+        ) : null}
+        {!settled ? (
+          <button type="button" className="min-h-11 rounded-full px-3 text-white hover:bg-white/5" onClick={onAskCancel}>
+            Cancel challenge
+          </button>
+        ) : null}
+      </div>
+      {error ? <p role="alert" className="text-red-200">{error}</p> : null}
+    </div>
   );
 }
 
-function previewAmount(
-  kind: PersonalChallengeKind,
-  text: string,
-  durationUnit: "minutes" | "hours",
-): { ok: true; value: number } | { ok: false; error: string } {
-  const trimmed = text.trim();
-  if (kind === "quantity") {
-    if (!/^\d+(\.\d{1,3})?$/.test(trimmed)) {
-      return { ok: false, error: "Use a quantity with up to 3 decimal places." };
+function HistoryList({
+  history,
+  challenges,
+  onOpen,
+}: {
+  history: { challenge: PersonalChallenge; score: PersonalChallengeScore }[];
+  challenges: PersonalChallenge[];
+  onOpen: (id: string) => void;
+}) {
+  const [filter, setFilter] = useState<"all" | "completed" | "expired" | "cancelled">("all");
+  const rows = history.filter((entry) => filter === "all" || entry.score.status === filter);
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap gap-2" aria-label="History filter">
+        {(
+          [
+            ["all", "All"],
+            ["completed", "Completed"],
+            ["expired", "Ended below target"],
+            ["cancelled", "Cancelled"],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={filter === id} className={filter === id ? "min-h-11 rounded-full bg-white/10 px-3 text-sm text-white" : "min-h-11 rounded-full px-3 text-sm text-[var(--color-text-muted)]"} onClick={() => setFilter(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-sm text-[var(--color-text-muted)]">No challenges in this view yet.</p>
+      ) : (
+        <ul className="grid gap-3">
+          {rows.map(({ challenge, score }) => (
+            <li key={challenge.id}>
+              <button type="button" onClick={() => onOpen(challenge.id)} className="glass-panel w-full min-w-0 rounded-[1.5rem] p-4 text-left">
+                <span className="block break-words font-medium text-white">{challenge.name}</span>
+                <span className="mt-1 block text-sm text-[var(--color-text-muted)]">
+                  {objective(challenge)}
+                </span>
+                <span className="mt-1 block text-sm text-white">
+                  {formatPersonalAmount(challenge.kind, score.progress, challenge.unit)} / {formatPersonalAmount(challenge.kind, challenge.target, challenge.unit)} · {STATUS_LABELS[score.status]}
+                </span>
+                <span className="mt-1 block text-sm text-[var(--color-text-muted)]">{challenge.startDate} through {challenge.endDate}</span>
+                {personalChallengeRecognition(challenges, challenge).length ? (
+                  <span className="mt-1 block text-sm text-[var(--color-text-muted)]">{personalChallengeRecognition(challenges, challenge).join(" · ")}</span>
+                ) : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ChallengeMark({ kind }: { kind: PersonalChallengeKind }) {
+  const label = kind === "streak" ? "Streak" : kind === "consistency" ? "Consistency" : kind === "duration" ? "Time" : kind === "group" ? "Group" : "Goal";
+  return (
+    <span aria-hidden className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 text-[10px] uppercase tracking-wide text-cyan-100">
+      {label.slice(0, 4)}
+    </span>
+  );
+}
+
+function useReachedOnce(id: string, reached: boolean) {
+  const key = `hq-pc-reached:${id}`;
+  const [play] = useState(() => {
+    if (!reached || typeof window === "undefined") {
+      return false;
     }
-    const [whole, fraction = ""] = trimmed.split(".");
-    const scaled = Number(whole) * 1000 + Number(fraction.padEnd(3, "0"));
-    return scaled > 0 ? { ok: true, value: scaled } : { ok: false, error: "Enter a target above zero." };
+    return sessionStorage.getItem(key) !== "1";
+  });
+  if (typeof window !== "undefined") {
+    if (!reached) {
+      sessionStorage.removeItem(key);
+    } else if (play) {
+      sessionStorage.setItem(key, "1");
+    }
   }
-  if (!/^\d+$/.test(trimmed)) {
-    return { ok: false, error: "Use a whole number." };
+  return play && reached;
+}
+
+function objective(challenge: PersonalChallenge) {
+  const names = (challenge.habitLabels.length ? challenge.habitLabels.map((label) => label.title) : ["your habit"]).join(", ");
+  const amount = formatPersonalAmount(challenge.kind, challenge.target, challenge.unit);
+  const times = challenge.target === 1 ? "time" : "times";
+  if (challenge.kind === "completion") return `Finish ${names} ${challenge.target} ${times} by ${challenge.endDate}.`;
+  if (challenge.kind === "full-finish") return `Record ${challenge.target} full ${challenge.target === 1 ? "finish" : "finishes"} of ${names} by ${challenge.endDate}.`;
+  if (challenge.kind === "consistency") return `Reach ${challenge.target}% of scheduled days for ${names}.`;
+  if (challenge.kind === "streak") return `Build a best run of ${challenge.target} eligible finishes by ${challenge.endDate}.`;
+  if (challenge.kind === "group") return `Finish ${challenge.target} ${times} across ${names}.`;
+  return `Reach ${amount} by ${challenge.endDate}.`;
+}
+
+function progressLine(challenge: PersonalChallenge, score: PersonalChallengeScore, current: string, goal: string) {
+  if (challenge.kind === "consistency") {
+    return `${current} consistency`;
   }
-  const value = Number(trimmed);
-  if (!Number.isSafeInteger(value) || value <= 0) {
-    return { ok: false, error: "Enter a target above zero." };
+  return `${current} / ${goal}`;
+}
+
+function timeLine(challenge: PersonalChallenge, today: string) {
+  if (today < challenge.startDate) {
+    return shiftDateKey(today, 1) === challenge.startDate ? "Starts tomorrow" : `Starts ${challenge.startDate}`;
   }
-  if (kind === "duration") {
-    const seconds = durationUnit === "hours" ? value * 3600 : value * 60;
-    return { ok: true, value: seconds };
+  if (today > challenge.endDate) return `${challenge.startDate} through ${challenge.endDate}`;
+  if (today === challenge.endDate) return "Ends today";
+  const days = inclusiveDateSpan(today, challenge.endDate);
+  return days === 1 ? "1 day left" : `${days ?? 0} days left`;
+}
+
+function contributionGroups(challenge: PersonalChallenge, score: PersonalChallengeScore) {
+  const totals = new Map<string, number>();
+  for (const entry of score.contributions) {
+    totals.set(entry.habitId, (totals.get(entry.habitId) ?? 0) + entry.amount);
   }
-  return { ok: true, value };
+  return [...totals.entries()].map(([habitId, amount]) => ({
+    label: challenge.habitLabels.find((label) => label.id === habitId)?.title ?? "Habit",
+    amount: formatPersonalAmount(challenge.kind, amount, challenge.unit),
+  }));
 }
