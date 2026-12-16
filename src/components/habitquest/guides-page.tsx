@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { GlassCard } from "~/components/habitquest/glass-card";
+import { PageHeader } from "~/components/habitquest/page-header";
 import {
   COMEBACK_COINS,
   COMEBACK_EXP,
@@ -26,11 +27,11 @@ const GUIDE_SECTIONS = [
   },
   {
     title: "Personal challenges",
-    body: "Rewards has a Personal tab for optional short goals. Create one from a plain-language goal: finish a habit, reach a measured total, build a streak, hold a consistency rate, or combine several habits. Templates are inside that flow and do not create habits. The target step offers quick choices and a suggested pace, and that pace does not change the habit. You can edit a challenge before it starts. After it starts, the goal stays put and you can still rename it. Reaching it does not pay coins, experience, or mastery. Official weekly and monthly challenges still do. Today's activity can count, and earlier days do not. The final result is saved after the last day.",
+    body: "Goals holds optional personal challenges. Create one from a plain-language goal: finish a habit, reach a measured total, build a streak, hold a consistency rate, or combine several habits. Templates are inside that flow and do not create habits. The target step offers quick choices and a suggested pace, and that pace does not change the habit. You can edit a challenge before it starts. After it starts, the goal stays put and you can still rename it. Reaching it does not pay coins, experience, or mastery. Official weekly and monthly challenges on Rewards still do. Today's activity can count, and earlier days do not. The final result is saved after the last day.",
   },
   {
     title: "Measured habits",
-    body: "A habit can stay a simple check. It can also track pages, reps, or minutes. Progress is saved for that day and stays if you refresh. Reaching the target does not pay by itself. Tap the finish when you are ready. A minimum finish can be upgraded to a full finish later the same day, and that pays the difference once. A timer keeps time from the clock, not from a ticking counter. It belongs to the day you started it and does not roll into tomorrow. One timer runs at a time.",
+    body: "A habit can stay a simple check. It can also track pages, reps, or minutes. On Today, a count or amount shows one quick add and Finish. Finish means you did the full amount. It fills only what is still missing and records the full finish. Reaching the number by adding does not finish it by itself. A minimum, when the habit has one, is shown on the card and can be recorded once you reach it. Adjust is in the habit menu. It opens a dialog, so the card stays the same size. It can add a custom amount, set today's total, or correct a mistake. Undo finish takes back the completion and leaves the logged amount. A minimum finish can be upgraded to a full finish later the same day, and that pays the difference once. A timer shows Start, then Pause and Save. It keeps time from the clock, belongs to the day you started it, and does not roll into tomorrow. One timer runs at a time.",
   },
   {
     title: "Habit stacking",
@@ -110,36 +111,29 @@ export function GuidesPage() {
   const hero = PAGE_HEROES.guides;
 
   return (
-    <div className="grid gap-4 pt-4 md:gap-6 md:pt-6">
-      <GlassCard className="rounded-[1.75rem] p-4 md:rounded-[2rem] md:p-8">
-        <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
-          {hero.eyebrow}
-        </p>
-        <h1 className="section-title mt-2 text-2xl text-white sm:text-4xl md:text-5xl">
-          {hero.title}
-        </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--color-text-muted)] md:text-base md:leading-7">
-          {hero.support}
-        </p>
-        <div className="mt-5 flex flex-wrap gap-2">
-          <Link
-            href="/week"
-            className="inline-flex rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-[var(--color-text-muted)] transition hover:border-white/20 hover:text-white"
-          >
-            This week
-          </Link>
-          <Link
-            href="/season"
-            className="inline-flex rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-[var(--color-text-muted)] transition hover:border-white/20 hover:text-white"
-          >
-            Season
-          </Link>
-        </div>
-      </GlassCard>
+    <div className="grid min-w-0 gap-3 pt-1 md:gap-5 md:pt-3">
+      <PageHeader
+        eyebrow={hero.eyebrow}
+        title={hero.title}
+        support={hero.support}
+        actions={
+          <>
+            <Link href="/personal" className="hq-btn-secondary inline-flex min-h-11 items-center rounded-full px-4 text-sm">
+              Goals
+            </Link>
+            <Link href="/week" className="hq-btn-secondary inline-flex min-h-11 items-center rounded-full px-4 text-sm">
+              This week
+            </Link>
+            <Link href="/season" className="hq-btn-secondary inline-flex min-h-11 items-center rounded-full px-4 text-sm">
+              Season
+            </Link>
+          </>
+        }
+      />
 
       <div className="grid gap-4 md:grid-cols-2">
         {GUIDE_SECTIONS.map((section) => (
-          <GlassCard key={section.title} className="h-full rounded-[1.75rem]">
+          <GlassCard key={section.title} className="h-full rounded-[0.9rem] sm:rounded-[1.15rem]">
             <h2 className="text-xl font-semibold text-white">{section.title}</h2>
             <p className="mt-3 text-sm leading-6 text-[var(--color-text-muted)]">
               {section.body}

@@ -96,10 +96,15 @@ describe("same-origin mutations", () => {
       headers: { "sec-fetch-site": "cross-site" },
     });
     const curl = new Request("http://127.0.0.1:3001/api/v1/habits", { method: "POST" });
+    const rewritten = new Request("http://localhost:3001/api/v1/auth/sign-up", {
+      method: "POST",
+      headers: { host: "127.0.0.1:3001", origin: "http://127.0.0.1:3001" },
+    });
     assert.equal(isSameOriginMutation(same), true);
     assert.equal(isSameOriginMutation(foreign), false);
     assert.equal(isSameOriginMutation(crossSite), false);
     assert.equal(isSameOriginMutation(curl), true);
+    assert.equal(isSameOriginMutation(rewritten), true);
   });
 });
 

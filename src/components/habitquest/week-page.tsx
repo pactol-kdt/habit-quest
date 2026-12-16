@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ChallengeCard } from "~/components/habitquest/challenge-card";
-import { GlassCard } from "~/components/habitquest/glass-card";
+import { PageHeader } from "~/components/habitquest/page-header";
 import { WeeklyReviewCard } from "~/components/habitquest/weekly-review-card";
 import { PAGE_HEROES } from "~/lib/habitquest/copy";
 import { getWeeklyCompletionCapacity, isFeatureUnlocked, selectCurrentChallenge } from "~/lib/habitquest/utils";
@@ -33,44 +33,38 @@ export function WeekPage() {
 
   if (!hydrated) {
     return (
-      <div className="grid gap-4 md:gap-6">
-        <div className="glass-panel h-64 animate-pulse rounded-[2rem]" />
+      <div className="grid min-w-0 gap-3 md:gap-5">
+        <div className="glass-panel h-64 animate-pulse rounded-[0.9rem]" />
       </div>
     );
   }
 
   return (
-    <div className="grid gap-4 md:gap-6">
-      <GlassCard className="overflow-hidden rounded-[1.75rem] p-4 md:rounded-[2rem] md:p-8">
-        <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
-          {hero.eyebrow}
-        </p>
-        <h1 className="section-title mt-2 text-2xl text-white sm:text-4xl md:text-5xl">
-          {hero.title}
-        </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--color-text-muted)] md:text-base md:leading-7">
-          {hero.support}
-        </p>
-        {weeklyGoalQuiet ? (
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--color-text-muted)]">
-            You only need one habit to begin. This week&apos;s larger target can wait until your schedule can reach it.
-          </p>
-        ) : null}
-        <div className="mt-5 flex flex-wrap gap-2">
-          <Link
-            href="/"
-            className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-[var(--color-text-muted)] transition hover:border-white/20 hover:text-white"
-          >
-            Back to Today
-          </Link>
-          <Link
-            href="/habits"
-            className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-[var(--color-text-muted)] transition hover:border-white/20 hover:text-white"
-          >
-            Manage habits
-          </Link>
-        </div>
-      </GlassCard>
+    <div className="grid min-w-0 gap-3 md:gap-5">
+      <PageHeader
+        eyebrow={hero.eyebrow}
+        title={hero.title}
+        support={
+          <>
+            <p>{hero.support}</p>
+            {weeklyGoalQuiet ? (
+              <p className="mt-2">
+                You only need one habit to begin. This week&apos;s larger target can wait until your schedule can reach it.
+              </p>
+            ) : null}
+          </>
+        }
+        actions={
+          <>
+            <Link href="/" className="hq-btn-secondary inline-flex min-h-11 items-center rounded-full px-4 text-sm">
+              Back to Today
+            </Link>
+            <Link href="/personal" className="hq-btn-secondary inline-flex min-h-11 items-center rounded-full px-4 text-sm">
+              Personal goals
+            </Link>
+          </>
+        }
+      />
 
       {weeklyChallenge ? (
         <div id="clears" className="scroll-mt-24">

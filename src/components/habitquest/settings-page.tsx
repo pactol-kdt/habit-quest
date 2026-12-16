@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { GlassCard } from "~/components/habitquest/glass-card";
+import { PageHeader } from "~/components/habitquest/page-header";
 import { ReminderScheduleList } from "~/components/habitquest/reminder-schedule-list";
 import { sendTestReminderNow } from "~/hooks/use-habitquest-reminders";
 import {
@@ -37,8 +38,8 @@ export function SettingsPage() {
 
   if (!hydrated) {
     return (
-      <div className="grid min-w-0 gap-4 pt-4 md:gap-6 md:pt-6">
-        <div className="glass-panel h-48 animate-pulse rounded-[2rem]" />
+      <div className="grid min-w-0 gap-3 pt-1 md:gap-5 md:pt-3">
+        <div className="glass-panel h-48 animate-pulse rounded-[0.9rem]" />
       </div>
     );
   }
@@ -73,18 +74,8 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="grid min-w-0 gap-4 pt-4 md:gap-6 md:pt-6">
-      <GlassCard className="rounded-[1.75rem] p-4 md:rounded-[2rem] md:p-8">
-        <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
-          {hero.eyebrow}
-        </p>
-        <h1 className="section-title mt-2 text-2xl text-white sm:text-4xl md:text-5xl">
-          {hero.title}
-        </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--color-text-muted)] md:text-base">
-          {hero.support}
-        </p>
-      </GlassCard>
+    <div className="grid min-w-0 gap-3 pt-1 md:gap-5 md:pt-3">
+      <PageHeader eyebrow={hero.eyebrow} title={hero.title} support={hero.support} />
 
       <GlassCard>
         <h2 className="section-title text-2xl text-white">Daily reminder</h2>
@@ -97,7 +88,7 @@ export function SettingsPage() {
           <p className="mt-3 text-sm leading-6 text-[var(--color-text-muted)]">{REMINDER_STAYS_QUIET}</p>
         )}
         <p className="mt-3">
-          <Link href="/habits" className="text-sm text-cyan-100 hover:underline">
+          <Link href="/habits" className="hq-text-accent text-sm hover:underline">
             {buzzLines.length ? "Set a time on the habit" : "Add a habit"}
           </Link>
         </p>
@@ -127,12 +118,13 @@ export function SettingsPage() {
               ? "Turn reminders off"
               : "Turn reminders on"}
         </button>
-        {reminderNote ? <p className="mt-3 text-sm text-cyan-100">{reminderNote}</p> : null}
+        {reminderNote ? <p className="mt-3 text-sm text-[var(--color-text)]">{reminderNote}</p> : null}
       </GlassCard>
 
       {isDev ? (
-        <GlassCard>
-          <h2 className="section-title text-2xl text-white">Dev · Test notification</h2>
+        <details className="rounded-[0.9rem] sm:rounded-[1.15rem] border border-dashed border-amber-300/35 bg-amber-300/5 p-4">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm text-amber-100">Dev tools</summary>
+          <h2 className="section-title mt-3 text-2xl text-white">Test notification</h2>
           <p className="mt-2 text-sm text-[var(--color-text-muted)]">
             Development only. Uses a local browser notification (works even when Chrome blocks Web
             Push / FCM). Keep this tab open.
@@ -141,7 +133,7 @@ export function SettingsPage() {
             type="button"
             disabled={busy}
             onClick={handleDevTestNotification}
-            className="mt-4 rounded-full hq-btn-accent px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-60"
+            className="mt-4 min-h-11 rounded-full hq-btn-accent px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-60"
           >
             {busy
               ? "Sending…"
@@ -149,8 +141,8 @@ export function SettingsPage() {
                 ? "Send local test notification"
                 : "Allow + send local test notification"}
           </button>
-          {devNote ? <p className="mt-3 text-sm text-cyan-100">{devNote}</p> : null}
-        </GlassCard>
+          {devNote ? <p className="mt-3 text-sm text-[var(--color-text)]">{devNote}</p> : null}
+        </details>
       ) : null}
 
       <GlassCard>

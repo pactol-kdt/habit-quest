@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { GlassCard } from "~/components/habitquest/glass-card";
 import { HabitFormModal } from "~/components/habitquest/habit-form-modal";
 import { HabitList } from "~/components/habitquest/habit-list";
+import { PageHeader } from "~/components/habitquest/page-header";
 import { PAGE_HEROES } from "~/lib/habitquest/copy";
 import { replayTutorial } from "~/lib/habitquest/tutorial";
 import { cn } from "~/lib/ui/cn";
@@ -103,8 +104,8 @@ export function HabitsPage() {
 
   if (!hydrated) {
     return (
-      <div className="grid min-w-0 gap-4 pt-4 md:gap-6 md:pt-6">
-        <div className="glass-panel h-40 animate-pulse rounded-[2rem]" />
+      <div className="grid min-w-0 gap-3 pt-1 md:gap-5 md:pt-3">
+        <div className="glass-panel h-40 animate-pulse rounded-[0.9rem]" />
       </div>
     );
   }
@@ -112,42 +113,38 @@ export function HabitsPage() {
   const hero = PAGE_HEROES.habits;
 
   return (
-    <div className="grid min-w-0 gap-4 pt-4 md:gap-6 md:pt-6">
-      <GlassCard className="min-w-0 overflow-hidden rounded-[1.75rem] p-4 md:rounded-[2rem] md:p-8">
-        <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
-            <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
-              {hero.eyebrow}
-            </p>
-            <h1 className="section-title mt-2 text-2xl text-white sm:text-4xl md:text-5xl">
-              {hero.title}
-            </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--color-text-muted)] md:text-base">
-              {hero.support}{" "}
-              <button
-                type="button"
-                onClick={() => replayTutorial()}
-                className="text-cyan-200 underline-offset-2 hover:underline"
-              >
-                How to play
-              </button>
-            </p>
-          </div>
+    <div className="grid min-w-0 gap-3 pt-1 md:gap-5 md:pt-3">
+      <PageHeader
+        eyebrow={hero.eyebrow}
+        title={hero.title}
+        support={
+          <>
+            {hero.support}{" "}
+            <button
+              type="button"
+              onClick={() => replayTutorial()}
+              className="text-[var(--color-cyan)] underline-offset-2 hover:underline"
+            >
+              How to play
+            </button>
+          </>
+        }
+        actions={
           <button
             type="button"
             onClick={() => {
               setEditingHabit(null);
               setModalOpen(true);
             }}
-            className="min-h-12 w-full rounded-full hq-btn-accent px-5 py-3 text-sm font-semibold text-slate-950 transition hover:scale-[1.02] sm:w-auto lg:self-auto"
+            className="min-h-11 w-full rounded-[0.75rem] hq-btn-accent px-4 text-sm font-semibold sm:w-auto"
           >
             Add a habit
           </button>
-        </div>
-      </GlassCard>
+        }
+      />
 
       <GlassCard className="min-w-0 overflow-hidden">
-        <div className="scrollbar-none -mx-1 mb-5 flex max-w-full snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-1 pb-1 touch-pan-x sm:flex-wrap sm:overflow-visible sm:pb-0">
+        <div className="scrollbar-none -mx-1 mb-3 flex max-w-full snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-1 pb-1 touch-pan-x sm:flex-wrap sm:overflow-visible sm:pb-0">
           {(
             [
               ["all", `All (${activeHabits.length})`],
@@ -161,12 +158,8 @@ export function HabitsPage() {
               key={value}
               type="button"
               onClick={() => setFilter(value)}
-              className={cn(
-                "min-h-11 shrink-0 snap-start rounded-full px-4 py-2 text-sm transition",
-                filter === value
-                  ? "bg-white/10 text-white"
-                  : "bg-white/5 text-[var(--color-text-muted)] hover:text-white",
-              )}
+              aria-pressed={filter === value}
+              className={cn("hq-tab shrink-0 snap-start", filter === value && "hq-tab-active")}
             >
               {label}
             </button>
@@ -190,7 +183,7 @@ export function HabitsPage() {
                   ? "No habits are paused."
                   : filter === "archived"
                     ? "No archived habits. Archiving hides a habit without deleting its history."
-                    : "Nothing finished today yet. Mark a due habit done to see it here."
+                    : "Nothing finished today yet. Finish a due habit on Today to see it here."
           }
           emptyActionLabel={filter === "all" || filter === "due" ? "Add a habit" : undefined}
           onEmptyAction={
@@ -218,6 +211,7 @@ export function HabitsPage() {
           onPause={pauseHabit}
           onResume={resumeHabit}
           showMastery
+          presentation="manage"
         />
       </GlassCard>
 

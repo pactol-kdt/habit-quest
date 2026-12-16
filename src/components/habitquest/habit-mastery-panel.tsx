@@ -162,11 +162,15 @@ export function HabitMasteryView({
   return (
     <div className="grid gap-4">
       <p className="text-sm leading-6 text-[var(--color-text-muted)]">{status}</p>
-      <div>
-        <p className="text-xs uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Mastery</p>
-        <p className="mt-1 text-lg font-semibold" style={{ color: RANK_COLOR[progress.rank.id] }}>
-          {progress.rank.label} · Level {progress.level}
+      <div
+        className="rounded-[1.15rem] border px-4 py-3"
+        style={{ borderColor: RANK_COLOR[progress.rank.id] }}
+      >
+        <p className="text-xs uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Mastery rank</p>
+        <p className="mt-1 text-xl font-semibold" style={{ color: RANK_COLOR[progress.rank.id] }}>
+          {progress.rank.label}
         </p>
+        <p className="mt-1 text-sm text-white">Level {progress.level}</p>
         <p className="mt-1 text-sm leading-6 text-[var(--color-text-muted)]">
           {progress.remainingExp === 0 && progress.expForNextLevel === progress.expIntoLevel
             ? `Lifetime ${formatNumber(progress.masteryExp)} MXP. Level ${formatNumber(progress.level)} is as far as this screen calculates.`
@@ -204,15 +208,16 @@ export function HabitMasteryView({
         ) : null}
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <Stat label="Current streak" value={String(snapshot.currentStreak)} />
-        <Stat label="Best streak" value={String(snapshot.bestStreak)} />
-        <Stat label="Full finishes" value={formatNumber(snapshot.fullFinishCount)} />
-        <Stat label="Minimum finishes" value={formatNumber(snapshot.minimumFinishCount)} />
+      <div>
+        <p className="text-xs uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Habit streak</p>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Stat label="Current streak" value={String(snapshot.currentStreak)} />
+          <Stat label="Best streak" value={String(snapshot.bestStreak)} />
+        </div>
+        <p className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">
+          The habit streak counts scheduled days in a row. Paused, archived, and off days are skipped. A missed day breaks it. Days before the schedule was recorded do not extend it. The streak on Today is separate, and a streak freeze protects only that one.
+        </p>
       </div>
-      <p className="text-sm leading-6 text-[var(--color-text-muted)]">
-        The habit streak counts scheduled days in a row. Paused, archived, and off days are skipped. A missed day breaks it. Days before the schedule was recorded do not extend it. The streak on Today is separate, and a streak freeze protects only that one.
-      </p>
 
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -263,6 +268,14 @@ export function HabitMasteryView({
             {consistency.historyTruncated ? " Older days in this range were not included." : ""}
           </p>
         </details>
+      </div>
+
+      <div>
+        <p className="text-xs uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Practice record</p>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Stat label="Full finishes" value={formatNumber(snapshot.fullFinishCount)} />
+          <Stat label="Minimum finishes" value={formatNumber(snapshot.minimumFinishCount)} />
+        </div>
       </div>
 
       <div>

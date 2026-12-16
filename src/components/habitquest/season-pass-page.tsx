@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ChallengeCard } from "~/components/habitquest/challenge-card";
 import { GlassCard } from "~/components/habitquest/glass-card";
+import { PageHeader } from "~/components/habitquest/page-header";
 import { CurrencyAmount } from "~/components/habitquest/icons/currency-amount";
 import { QuestChapterCard } from "~/components/habitquest/quest-chapter-card";
 import { PAGE_HEROES } from "~/lib/habitquest/copy";
@@ -54,43 +55,39 @@ export function SeasonPassPage() {
 
   if (!hydrated) {
     return (
-      <div className="grid gap-4 md:gap-6">
-        <div className="glass-panel h-64 animate-pulse rounded-[2rem]" />
+      <div className="grid min-w-0 gap-3 md:gap-5">
+        <div className="glass-panel h-64 animate-pulse rounded-[0.9rem]" />
       </div>
     );
   }
 
   return (
-    <div className="grid gap-4 md:gap-6">
-      <GlassCard className="overflow-hidden rounded-[1.75rem] p-4 md:rounded-[2rem] md:p-8">
-        <div className="grid gap-8 xl:grid-cols-[1.35fr_0.85fr]">
+    <div className="grid min-w-0 gap-3 md:gap-5">
+      <PageHeader
+        eyebrow={hero.eyebrow}
+        title={hero.title}
+        support={hero.support}
+        actions={
+          <Link href="/" className="hq-btn-secondary inline-flex min-h-11 items-center rounded-full px-4 text-sm">
+            Walk today&apos;s list
+          </Link>
+        }
+      />
+      <GlassCard>
+        <div className="grid gap-6 xl:grid-cols-[1.35fr_0.85fr]">
           <div>
-            <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
-              {hero.eyebrow}
+            <p className="text-sm leading-6 text-[var(--color-text-muted)]">
+              Claim a tier when it is ready. Locked tiers stay visible so the track is easy to follow.
             </p>
-            <h1 className="section-title mt-2 text-2xl text-white sm:text-4xl md:text-5xl">
-              {hero.title}
-            </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--color-text-muted)] md:text-base md:leading-7">
-              {hero.support}
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Link
-                href="/"
-                className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-[var(--color-text-muted)] transition hover:border-white/20 hover:text-white"
-              >
-                Walk today&apos;s list
-              </Link>
-            </div>
           </div>
 
           <div
             className={cn(
-              "rounded-[1.75rem] border border-cyan-300/20 bg-gradient-to-br from-cyan-400/10 via-sky-300/5 to-transparent p-5",
+              "rounded-[1.15rem] border border-[var(--color-border)] bg-[var(--color-bg)] p-5",
               !seasonUnlocked && "opacity-70",
             )}
           >
-            <p className="text-xs uppercase tracking-[0.24em] text-cyan-100/80">Current season</p>
+            <p className="text-xs uppercase tracking-[0.24em] text-[var(--color-text-muted)]">Current season</p>
             <h2 className="mt-2 text-2xl font-semibold text-white md:text-3xl">
               {seasonUnlocked ? seasonPass.seasonKey : "Locked"}
             </h2>
@@ -100,7 +97,7 @@ export function SeasonPassPage() {
                 : "Available from level 1"}
             </p>
             {seasonUnlocked ? (
-              <p className="mt-3 text-sm text-cyan-100/90">
+              <p className="mt-3 text-sm text-[var(--color-text)]">
                 Seasons finished: {rewardSystems.seasonPassCompletions}
               </p>
             ) : null}
@@ -110,7 +107,7 @@ export function SeasonPassPage() {
 
       <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
         <div className="grid gap-6">
-          <GlassCard className={cn("rounded-[1.75rem]", !seasonUnlocked && "opacity-60")}>
+          <GlassCard className={cn("rounded-[0.9rem] sm:rounded-[1.15rem]", !seasonUnlocked && "opacity-60")}>
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
@@ -120,7 +117,7 @@ export function SeasonPassPage() {
                   {seasonUnlocked ? `Level ${seasonPass.level}` : "Season locked"}
                 </h2>
               </div>
-              <p className="text-sm text-cyan-100">
+              <p className="text-sm text-[var(--color-text-muted)]">
                 {seasonUnlocked
                   ? `${seasonXpIntoLevel}/${SEASON_PASS_XP_PER_LEVEL} XP to next`
                   : "Available from level 1"}
@@ -158,7 +155,7 @@ export function SeasonPassPage() {
                         type="button"
                         disabled={pending}
                         onClick={() => claimSeasonPassLevel(reward.level)}
-                        className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-4 py-2 text-sm text-cyan-100 transition hover:bg-cyan-300/16 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="hq-chip-accent rounded-full border px-4 py-2 text-sm transition disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {pending ? "Claiming…" : `Claim Lv ${reward.level} · ${reward.label}`}
                       </button>
@@ -176,7 +173,7 @@ export function SeasonPassPage() {
           </GlassCard>
 
           {monthlyChallenge ? (
-            <GlassCard id="month" className="scroll-mt-24 rounded-[1.75rem]">
+            <GlassCard id="month" className="scroll-mt-24 rounded-[0.9rem] sm:rounded-[1.15rem]">
               <ChallengeCard
                 compact
                 challenge={monthlyChallenge}
@@ -191,7 +188,7 @@ export function SeasonPassPage() {
             </GlassCard>
           ) : null}
 
-          <GlassCard id="chapter" className="scroll-mt-24 rounded-[1.75rem]">
+          <GlassCard id="chapter" className="scroll-mt-24 rounded-[0.9rem] sm:rounded-[1.15rem]">
             <QuestChapterCard
               arc={activeArc}
               unlocked={questUnlocked}
@@ -202,7 +199,7 @@ export function SeasonPassPage() {
           </GlassCard>
         </div>
 
-        <GlassCard className="rounded-[1.75rem]">
+        <GlassCard className="rounded-[0.9rem] sm:rounded-[1.15rem]">
           <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
             Tier rewards
           </p>
@@ -224,7 +221,7 @@ export function SeasonPassPage() {
                     claimed
                       ? "border-emerald-300/20 bg-emerald-300/8"
                       : ready
-                        ? "border-cyan-300/20 bg-cyan-300/8"
+                        ? "hq-card-next"
                         : reached
                           ? "border-amber-300/20 bg-amber-300/8"
                           : "border-white/10 bg-white/4",
@@ -246,12 +243,12 @@ export function SeasonPassPage() {
                         type="button"
                         disabled={pending}
                         onClick={() => claimSeasonPassLevel(reward.level)}
-                        className="min-h-10 shrink-0 rounded-full border border-cyan-300/25 bg-cyan-300/15 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-cyan-100 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="hq-btn-accent min-h-10 shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {pending ? "Claiming…" : "Claim"}
                       </button>
                     ) : (
-                      <p className="text-xs uppercase tracking-[0.18em] text-[var(--color-text-muted)]">
+                      <p className={claimed ? "hq-status-done" : "hq-status-locked"}>
                         {claimed ? "Claimed" : "Locked"}
                       </p>
                     )}

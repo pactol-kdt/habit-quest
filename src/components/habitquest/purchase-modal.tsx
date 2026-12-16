@@ -58,7 +58,7 @@ function PurchaseDialog({
         aria-modal="true"
         aria-labelledby="purchase-dialog-title"
         tabIndex={-1}
-        className="glass-panel w-full max-w-lg rounded-t-[1.5rem] border border-white/10 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none sm:rounded-[2rem] sm:p-6"
+        className="glass-panel w-full max-w-lg rounded-t-[1.5rem] border border-white/10 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none sm:rounded-[0.9rem] sm:p-6"
         initial={{ y: 14, opacity: 0, scale: 0.96 }}
         animate={{ y: 0, opacity: 1, scale: 1 }}
         exit={{ y: 14, opacity: 0, scale: 0.96 }}

@@ -4,13 +4,22 @@
  * Server jobs and curl often send neither; those are allowed.
  * Cron is excluded by the caller.
  */
-export function isSameOriginMutation(request: Request) {
+function expectedOrigins(request: Request) {
   const requestUrl = new URL(request.url);
+  const origins = new Set([requestUrl.origin]);
+  const host = request.headers.get("host")?.trim();
+  if (host) {
+    origins.add(`${requestUrl.protocol}//${host}`);
+  }
+  return origins;
+}
+
+export function isSameOriginMutation(request: Request) {
   const origin = request.headers.get("origin");
   if (origin) {
     try {
       const originUrl = new URL(origin);
-      if (originUrl.origin === requestUrl.origin) {
+      if (expectedOrigins(request).has(originUrl.origin)) {
         return true;
       }
       const allowed = process.env.APP_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim();

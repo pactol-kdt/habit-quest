@@ -84,7 +84,7 @@ export function NotificationPermissionPrompt() {
         aria-modal="true"
         aria-labelledby="reminder-prompt-title"
         tabIndex={-1}
-        className="glass-panel max-h-[min(32rem,85vh)] w-full max-w-md overflow-y-auto rounded-[1.75rem] p-5 outline-none md:p-6"
+        className="glass-panel max-h-[min(32rem,85vh)] w-full max-w-md overflow-y-auto rounded-[0.9rem] sm:rounded-[1.15rem] p-5 outline-none md:p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">

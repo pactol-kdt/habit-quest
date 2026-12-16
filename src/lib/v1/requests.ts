@@ -169,6 +169,17 @@ export async function progressHabitRequest(
   );
 }
 
+export async function finishTargetRequest(
+  habitId: string,
+  body: { dateKey: string; operationId: string; expectedRevision?: number },
+): Promise<HabitActionResult & { dayProgress?: HabitDayProgress[]; activeTimer?: HabitTimerSession | null }> {
+  return asCommand(
+    await v1Request(`/habits/${encodeURIComponent(habitId)}/finish`, {
+      json: { ...body, timeZone: clientTimeZone() },
+    }),
+  );
+}
+
 export async function upgradeHabitRequest(habitId: string, dateKey: string): Promise<MeasuredSyncResult> {
   return measuredResult(
     await v1Request(`/habits/${encodeURIComponent(habitId)}/upgrade`, {

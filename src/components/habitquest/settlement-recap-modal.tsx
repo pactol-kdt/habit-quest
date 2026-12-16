@@ -79,7 +79,7 @@ function SettlementRecapDialog({
             aria-modal="true"
             aria-labelledby="settlement-recap-title"
             tabIndex={-1}
-            className="glass-panel max-h-[min(92dvh,900px)] w-full max-w-lg overflow-y-auto rounded-t-[1.5rem] border border-white/10 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none md:rounded-[2rem] md:p-8"
+            className="glass-panel max-h-[min(92dvh,900px)] w-full max-w-lg overflow-y-auto rounded-t-[1.5rem] border border-white/10 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none md:rounded-[0.9rem] md:p-8"
             initial={{ y: 18, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 12, opacity: 0 }}

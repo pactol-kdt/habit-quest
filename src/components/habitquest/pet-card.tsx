@@ -13,7 +13,7 @@ export function PetCard({ completions }: { completions: number }) {
   const countLabel = progress.stage.id === "egg" ? "Finish a habit to hatch it." : petCountLabel(completions);
 
   return (
-    <GlassCard className="rounded-[1.75rem]">
+    <GlassCard className="rounded-[0.9rem] sm:rounded-[1.15rem]">
       <div className="flex items-center gap-4">
         <PetPortrait stage={progress.stage.id} completions={completions} className="h-20 w-28 sm:h-24 sm:w-32" />
         <div className="min-w-0 flex-1">
@@ -24,6 +24,19 @@ export function PetCard({ completions }: { completions: number }) {
               <span className="tabular-nums">{countLabel}</span>
             </PulseOnChange>
           </p>
+          <p className="mt-1 text-sm text-white/80">
+            {progress.next
+              ? `Next form: ${progress.next.label} at ${progress.next.at} finishes.`
+              : "Elder is the last form."}
+          </p>
+          {progress.target ? (
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/8" role="progressbar" aria-label="Pet progress" aria-valuemin={0} aria-valuemax={progress.target} aria-valuenow={progress.count}>
+              <div
+                className="hq-fill-accent h-full rounded-full"
+                style={{ width: `${Math.min(100, (progress.count / progress.target) * 100)}%` }}
+              />
+            </div>
+          ) : null}
         </div>
       </div>
     </GlassCard>

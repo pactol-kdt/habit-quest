@@ -23,14 +23,14 @@ export function AchievementGrid({ achievements }: AchievementGridProps) {
             className={cn(
               "relative h-full overflow-hidden transition",
               achievement.unlocked
-                ? "border-amber-300/18"
-                : "border-white/8 opacity-[0.62] grayscale-[0.55]",
+                ? "border-amber-300/25"
+                : "border-[var(--color-border)]",
             )}
           >
             {locked ? (
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,transparent_35%,rgba(7,17,31,0.45)_100%)]"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,transparent_35%,rgba(17,19,29,0.35)_100%)]"
               />
             ) : null}
             <div
@@ -61,14 +61,10 @@ export function AchievementGrid({ achievements }: AchievementGridProps) {
                 <p className="text-xs uppercase tracking-[0.2em] text-[var(--color-text-muted)]">
                   {achievement.category}
                 </p>
-                <h3
-                  className={cn(
-                    "mt-1 text-lg font-semibold",
-                    locked ? "text-white/70" : "text-white",
-                  )}
-                >
-                  {achievement.title}
-                </h3>
+                <h3 className="mt-1 text-lg font-semibold text-white">{achievement.title}</h3>
+                <p className={cn("mt-1 text-xs font-semibold", locked ? "text-amber-100" : "hq-status-done")}>
+                  {locked ? "Locked" : "Unlocked"}
+                </p>
               </div>
             </div>
             <p

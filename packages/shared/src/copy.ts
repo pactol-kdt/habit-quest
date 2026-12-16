@@ -106,52 +106,52 @@ export const PAGE_HEROES = {
   habits: {
     eyebrow: "Habits",
     title: "All habits",
-    support: "Habits in one list.",
+    support: "Manage the roster here. Finish today's habits on Today.",
   },
   shop: {
     eyebrow: "Shop",
     title: "Cosmetics",
-    support: "Buy cosmetics. Equip them in Inventory.",
+    support: "Spend coins on titles, frames, avatars, and themes. Equip them in Inventory.",
   },
   leaderboard: {
-    eyebrow: "Streaks",
+    eyebrow: "Social",
     title: "Streak board",
-    support: "Climb by streak. See how your consistency stacks up.",
+    support: "See who is holding the longest streak. An account is required to appear.",
   },
   week: {
-    eyebrow: "Week",
+    eyebrow: "Rewards",
     title: "This week",
-    support: "Complete 15 habits this week.",
+    support: "The official weekly challenge pays coins and experience. Personal goals live on Goals.",
   },
   season: {
-    eyebrow: "Season",
+    eyebrow: "Rewards",
     title: "Season rewards",
-    support: "Progress and rewards for the season.",
+    support: "Season levels, the monthly challenge, and quest chapters.",
   },
   achievements: {
-    eyebrow: "Milestones",
+    eyebrow: "Character",
     title: "Achievements",
-    support: "Milestones unlocked as you build the habit.",
+    support: "Milestones unlocked as you build the habit. They stay out of the daily list.",
   },
   guides: {
     eyebrow: "Guide",
     title: "How it works",
-    support: "Short answers for stacking, streaks, weekly goals, and rewards.",
+    support: "Short answers for stacking, streaks, official challenges, goals, and rewards.",
   },
   profile: {
-    eyebrow: "Profile",
+    eyebrow: "Character",
     title: "Your profile",
-    support: "Activity, identity, honors, and account.",
+    support: "Identity, level, pet, activity, and account.",
   },
   inventory: {
-    eyebrow: "Profile",
+    eyebrow: "Character",
     title: "Inventory",
-    support: "Equip a cosmetic. Locked ones say where they come from.",
+    support: "Equip what you own. Locked items say where they come from.",
   },
   settings: {
     eyebrow: "Settings",
     title: "Your setup",
-    support: "Reminders and app details.",
+    support: "Reminders, version, and local details.",
   },
 } as const;
 

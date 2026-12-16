@@ -37,7 +37,7 @@ export function StreakDisplay({
 
   if (featured) {
     return (
-      <div className={cn("relative rounded-[1.5rem] md:rounded-[1.75rem]", streakFireBorderClass(tier))}>
+      <div className={cn("relative rounded-[1.5rem] md:rounded-[0.9rem] sm:rounded-[1.15rem]", streakFireBorderClass(tier))}>
         <div className="hq-streak-panel-inner relative overflow-hidden p-4 sm:p-5 md:p-6">
           <div aria-hidden className="hq-streak-blob hq-streak-blob--tr" />
           <div aria-hidden className="hq-streak-blob hq-streak-blob--bl" />

@@ -28,8 +28,11 @@ export function StreakDevSlider({
   const usingPreview = previewStreak != null;
 
   return (
-    <div className="mt-3 rounded-2xl border border-dashed border-amber-300/35 bg-amber-300/5 p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <details className="mt-3 rounded-2xl border border-dashed border-amber-300/35 bg-amber-300/5 p-3">
+      <summary className="flex min-h-11 cursor-pointer items-center text-[11px] uppercase tracking-[0.22em] text-amber-200/90">
+        Dev tools
+      </summary>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-[11px] uppercase tracking-[0.22em] text-amber-200/90">
           Dev · streak preview
         </p>
@@ -89,6 +92,6 @@ export function StreakDevSlider({
           Set coins to 0
         </button>
       </div>
-    </div>
+    </details>
   );
 }

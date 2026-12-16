@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { applyCreateHabit, applyPauseHabit } from "./habit-crud-mutations.ts";
 import { shiftDateKey } from "./habit-lifecycle.ts";
-import { applyCompleteHabitForToday, applyUncompleteHabitForToday } from "./habit-mutations.ts";
+import { applyCompleteHabitForToday, applyFinishTarget, applyUncompleteHabitForToday } from "./habit-mutations.ts";
 import { settleHabitDayProgress } from "./day-settlement.ts";
 import {
   applyDayProgress,
@@ -805,5 +805,179 @@ describe("advanced habit tracking", () => {
     if (timer.ok) {
       assert.equal(timer.today, "2026-12-16");
     }
+  });
+
+  it("finishes a counter target by recording only the remainder and one full finish", () => {
+    const today = getTodayDateKey();
+    const created = createMeasured(createSeedData(), {
+      trackingKind: "counter",
+      trackingFull: "50",
+      trackingUnit: "reps",
+      trackingStep: "10",
+    });
+    const stepped = applyDayProgress(created.data, created.habitId, today, {
+      op: "increment",
+      operationId: "1:set",
+    });
+    assert.equal(stepped.ok, true);
+    if (!stepped.ok) {
+      return;
+    }
+    assert.equal(stepped.progress.amount, 10);
+    assert.equal(stepped.data.completions.some((entry) => entry.habitId === created.habitId), false);
+
+    const finished = applyFinishTarget(stepped.data, created.habitId, today, {
+      operationId: "2:finish",
+      expectedRevision: stepped.progress.revision,
+    });
+    assert.equal(finished.ok, true);
+    if (!finished.ok) {
+      return;
+    }
+    assert.equal(finished.progress.amount, 50);
+    assert.equal(finished.data.completions.filter((entry) => entry.habitId === created.habitId).length, 1);
+    assert.notEqual(finished.completion.minimum, true);
+    const counts = finishCountsByHabit(finished.data.completions, today).get(created.habitId);
+    assert.equal(masteryExpFromFinishCounts(counts?.full ?? 0, counts?.minimum ?? 0), 10);
+
+    const replay = applyFinishTarget(finished.data, created.habitId, today, {
+      operationId: "2:finish",
+      expectedRevision: 0,
+    });
+    assert.equal(replay.ok, true);
+    if (!replay.ok) {
+      return;
+    }
+    assert.equal(replay.progress.amount, 50);
+    assert.equal(replay.data.completions.filter((entry) => entry.habitId === created.habitId).length, 1);
+
+    const ahead = applyDayProgress(created.data, created.habitId, today, {
+      op: "set",
+      amount: 60,
+      operationId: "1:ahead",
+    });
+    assert.equal(ahead.ok, true);
+    if (!ahead.ok) {
+      return;
+    }
+    const kept = applyFinishTarget(ahead.data, created.habitId, today, { operationId: "2:ahead" });
+    assert.equal(kept.ok, true);
+    if (!kept.ok) {
+      return;
+    }
+    assert.equal(kept.progress.amount, 60);
+  });
+
+  it("upgrades a minimum finish when the attested target is reached", () => {
+    const today = getTodayDateKey();
+    const created = createMeasured(createSeedData(), {
+      title: "Push-ups",
+      difficulty: "easy",
+      trackingKind: "counter",
+      trackingFull: "50",
+      trackingMinimum: "20",
+      trackingUnit: "reps",
+      trackingStep: "10",
+    });
+    const partial = applyDayProgress(created.data, created.habitId, today, {
+      op: "set",
+      amount: 20,
+      operationId: "1:min",
+    });
+    assert.equal(partial.ok, true);
+    if (!partial.ok) {
+      return;
+    }
+    const minimum = applyCompleteHabitForToday(partial.data, created.habitId, today, { minimum: true });
+    assert.equal(minimum.ok, true);
+    if (!minimum.ok || !minimum.completion) {
+      return;
+    }
+    assert.equal(minimum.completion.expEarned, getMinimumCompletionExp("easy"));
+    const upgraded = applyFinishTarget(minimum.data, created.habitId, today, { operationId: "2:full" });
+    assert.equal(upgraded.ok, true);
+    if (!upgraded.ok) {
+      return;
+    }
+    assert.equal(upgraded.progress.amount, 50);
+    assert.equal(upgraded.data.completions.filter((entry) => entry.habitId === created.habitId).length, 1);
+    assert.notEqual(upgraded.completion.minimum, true);
+    assert.notEqual(upgraded.completion.expEarned, getMinimumCompletionExp("easy"));
+    const counts = finishCountsByHabit(upgraded.data.completions, today).get(created.habitId);
+    assert.equal(counts?.full, 1);
+    assert.equal(counts?.minimum, 0);
+    assert.equal(masteryExpFromFinishCounts(1, 0), 10);
+  });
+
+  it("finishes from zero, keeps a decimal remainder, and rejects a stale revision", () => {
+    const today = getTodayDateKey();
+    const counter = createMeasured(createSeedData(), {
+      title: "Push-ups",
+      trackingKind: "counter",
+      trackingFull: "50",
+      trackingUnit: "reps",
+      trackingStep: "10",
+    });
+    const fromZero = applyFinishTarget(counter.data, counter.habitId, today, {
+      operationId: "1:zero",
+      expectedRevision: 0,
+    });
+    assert.equal(fromZero.ok, true);
+    if (!fromZero.ok) {
+      return;
+    }
+    assert.equal(fromZero.progress.amount, 50);
+    assert.equal(fromZero.completion.minimum, undefined);
+    assert.ok(
+      fromZero.completion.expEarned === getDifficultyExp("easy")
+        || fromZero.completion.expEarned === getDifficultyExp("easy") * 2,
+    );
+    assert.equal(fromZero.data.completions.filter((entry) => entry.habitId === counter.habitId).length, 1);
+
+    const quantity = createMeasured(createSeedData(), {
+      title: "Pages",
+      trackingKind: "quantity",
+      trackingFull: "2",
+      trackingUnit: "pages",
+      trackingStep: "0.5",
+    });
+    const partial = applyDayProgress(quantity.data, quantity.habitId, today, {
+      op: "set",
+      amount: 500,
+      operationId: "1:half",
+    });
+    assert.equal(partial.ok, true);
+    if (!partial.ok) {
+      return;
+    }
+    const stale = applyFinishTarget(partial.data, quantity.habitId, today, {
+      operationId: "2:stale",
+      expectedRevision: 0,
+    });
+    assert.equal(stale.ok, false);
+    assert.equal(partial.progress.amount, 500);
+    assert.equal(partial.data.completions.some((entry) => entry.habitId === quantity.habitId), false);
+    const filled = applyFinishTarget(partial.data, quantity.habitId, today, {
+      operationId: "2:pages",
+      expectedRevision: partial.progress.revision,
+    });
+    assert.equal(filled.ok, true);
+    if (!filled.ok) {
+      return;
+    }
+    assert.equal(filled.progress.amount, 2000);
+    assert.notEqual(filled.completion.minimum, true);
+  });
+
+  it("does not invent time for a duration finish shortcut", () => {
+    const today = getTodayDateKey();
+    const created = createMeasured(createSeedData(), {
+      trackingKind: "duration",
+      trackingFull: "30",
+      trackingUnit: "minutes",
+      trackingStep: "1",
+    });
+    const refused = applyFinishTarget(created.data, created.habitId, today, { operationId: "1:time" });
+    assert.equal(refused.ok, false);
   });
 });

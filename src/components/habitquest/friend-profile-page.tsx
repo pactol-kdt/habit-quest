@@ -50,19 +50,19 @@ export function FriendProfilePage({ userId }: { userId: string }) {
 
   if (loading) {
     return (
-      <div className="grid min-w-0 gap-4 pt-4 md:gap-6 md:pt-6">
-        <div className="glass-panel h-48 animate-pulse rounded-[2rem]" />
+      <div className="grid min-w-0 gap-3 pt-1 md:gap-5 md:pt-3">
+        <div className="glass-panel h-48 animate-pulse rounded-[0.9rem]" />
       </div>
     );
   }
 
   if (!profile) {
     return (
-      <div className="grid min-w-0 gap-4 pt-4 md:gap-6 md:pt-6">
+      <div className="grid min-w-0 gap-3 pt-1 md:gap-5 md:pt-3">
         <Link href="/friends" prefetch={false} className="text-sm text-cyan-100">
           Back to Friends
         </Link>
-        <GlassCard className="rounded-[1.75rem] p-4">
+        <GlassCard className="rounded-[0.9rem] sm:rounded-[1.15rem] p-4">
           <p className="text-sm text-rose-100">{error ?? "Friend not found."}</p>
         </GlassCard>
       </div>
@@ -86,20 +86,20 @@ export function FriendProfilePage({ userId }: { userId: string }) {
   }));
 
   return (
-    <div className="grid min-w-0 gap-4 pt-4 md:gap-6 md:pt-6">
+    <div className="grid min-w-0 gap-3 pt-1 md:gap-5 md:pt-3">
       <Link href="/friends" prefetch={false} className="text-sm text-cyan-100">
         Back to Friends
       </Link>
 
-      <GlassCard className="overflow-hidden rounded-[1.75rem] p-4 md:rounded-[2rem] md:p-8">
-        <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">Friend</p>
-        <h1 className="section-title mt-2 text-2xl text-white sm:text-4xl md:text-5xl">{profile.displayName}</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--color-text-muted)] md:text-base">
-          Activity, identity, and honors.
+      <div>
+        <p className="text-xs uppercase tracking-[0.18em] text-[var(--color-text-muted)]">Friend</p>
+        <h1 className="section-title mt-1 break-words text-2xl text-white sm:text-3xl">{profile.displayName}</h1>
+        <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--color-text-muted)]">
+          Activity, identity, and honors. Private details stay hidden.
         </p>
-      </GlassCard>
+      </div>
 
-      <GlassCard className="rounded-[1.75rem] p-4 md:rounded-[2rem] md:p-8">
+      <GlassCard className="rounded-[0.9rem] sm:rounded-[1.15rem] p-4 md:rounded-[0.9rem] md:p-8">
         <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
           <AvatarWithFrame
             avatar={cosmetics.avatar}

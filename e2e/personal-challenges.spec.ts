@@ -25,7 +25,9 @@ async function enterGuest(page: Page) {
   await expect(page.getByRole("heading", { name: /start with/i })).toHaveCount(0);
   const recap = page.getByRole("button", { name: "Continue", exact: true });
   if (await recap.isVisible().catch(() => false)) {
-    await recap.click();
+    if (await recap.isEnabled()) {
+      await recap.click();
+    }
   }
 }
 
@@ -131,9 +133,10 @@ async function addMeasuredHabit(page: Page, title: string, kind: "quantity" | "c
   await page.goto("/habits");
   await page.getByRole("button", { name: "Add a habit" }).first().click();
   await page.getByLabel("What will you do?").fill(title);
-  await page.getByRole("button", { name: kind, exact: true }).click();
-  await page.getByLabel("Full target").fill(amount);
-  await page.getByLabel("Unit").fill(unit);
+  const trackingLabel = kind === "quantity" ? "Amount" : kind === "counter" ? "Count" : "Time";
+  await page.getByRole("button", { name: trackingLabel, exact: true }).click();
+  await page.getByRole("textbox", { name: "Full target" }).fill(amount);
+  await page.getByRole("combobox", { name: "Unit" }).fill(unit);
   await page.getByRole("button", { name: "Add this habit" }).click();
   await expect(page.getByRole("heading", { name: "New habit" })).toHaveCount(0);
 }

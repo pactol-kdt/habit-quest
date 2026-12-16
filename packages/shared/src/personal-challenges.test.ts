@@ -63,6 +63,10 @@ function withHabit(patch: Parameters<typeof applyCreateHabit>[1] = {}) {
         certainty: "recorded",
       },
     ],
+    trackingPeriods: created.habit.trackingPeriods.map((period) => ({
+      ...period,
+      effectiveFrom: "2026-12-01",
+    })),
   };
   const data: HabitQuestData = {
     ...created.data,

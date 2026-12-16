@@ -39,22 +39,27 @@ export function ChallengeCard({
 
   const body = (
     <>
-      <div className="mb-4 flex items-start justify-between gap-4">
+      <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
+          <p className="text-[11px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
             {challenge.period === "weekly" ? "This week" : "This month"}
           </p>
-          <h3 className={cn("mt-1 font-semibold text-white", compact ? "text-lg" : "section-title text-2xl")}>
+          <h3 className={cn("mt-0.5 font-semibold text-white", compact ? "text-[15px]" : "section-title text-[1.2rem] sm:text-2xl")}>
             {compact ? challenge.description : challenge.title}
           </h3>
           {compact ? null : (
-            <p className="mt-1 text-sm leading-6 text-[var(--color-text-muted)]">
+            <p className="mt-1 text-[13px] leading-5 text-[var(--color-text-muted)] sm:text-sm sm:leading-6">
               {challenge.description}
             </p>
           )}
         </div>
-        <div className="shrink-0 text-sm tabular-nums text-[var(--color-text-muted)]">
-          {challenge.progress}/{challenge.target}
+        <div className="shrink-0 text-right">
+          <p className="text-sm tabular-nums text-white">
+            {challenge.progress}/{challenge.target}
+          </p>
+          <p className={cn("mt-1", locked ? "hq-status-locked" : challenge.claimed ? "hq-status-done" : challenge.completed ? "hq-status-ready" : "text-xs text-[var(--color-text-muted)]")}>
+            {locked ? "Locked" : challenge.claimed ? "Claimed" : challenge.completed ? "Ready to claim" : "In progress"}
+          </p>
         </div>
       </div>
 

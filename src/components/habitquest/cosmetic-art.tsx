@@ -55,9 +55,9 @@ export function CosmeticPreview({
   }
 
   if (item.category === "theme") {
-    const accent = item.themeVars?.["--color-cyan"] ?? "#4dd8ff";
+    const accent = item.themeVars?.["--color-cyan"] ?? "#a78bfa";
     const gold = item.themeVars?.["--color-gold"] ?? "#f5c15d";
-    const bg = item.themeVars?.["--color-bg"] ?? "#07111f";
+    const bg = item.themeVars?.["--color-bg"] ?? "#11131d";
 
     return (
       <div

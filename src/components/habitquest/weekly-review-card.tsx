@@ -48,7 +48,7 @@ export function WeeklyReviewCard() {
 
   return (
     <>
-      <GlassCard className="rounded-[1.75rem] p-4 md:p-6">
+      <GlassCard className="rounded-[0.9rem] sm:rounded-[1.15rem] p-4 md:p-6">
         <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">Review</p>
         <h2 className="section-title mt-2 text-2xl text-white">How the last two weeks went</h2>
         {insights.length ? (

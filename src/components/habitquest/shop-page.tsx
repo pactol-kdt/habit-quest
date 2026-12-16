@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { GlassCard } from "~/components/habitquest/glass-card";
+import { PageHeader } from "~/components/habitquest/page-header";
 import { CoinIcon } from "~/components/habitquest/icons/coin-icon";
 import { PulseOnChange } from "~/components/habitquest/pulse-on-change";
 import { ProfilePanel } from "~/components/habitquest/profile-panel";
@@ -57,33 +58,25 @@ export function ShopPage() {
   const hero = PAGE_HEROES.shop;
 
   return (
-    <div className="grid gap-4 pt-4 md:gap-6 md:pt-6">
-      <GlassCard className="rounded-[1.75rem] p-4 md:rounded-[2rem] md:p-8">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
-              {hero.eyebrow}
-            </p>
-            <h1 className="section-title mt-2 text-2xl text-white sm:text-4xl md:text-5xl">
-              {hero.title}
-            </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--color-text-muted)] md:text-base md:leading-7">
-              {hero.support}
-            </p>
-          </div>
-          <div className="inline-flex items-center gap-2 self-start rounded-full border border-amber-300/20 bg-amber-300/10 px-4 py-2 text-sm text-amber-100 lg:self-auto">
+    <div className="grid min-w-0 gap-3 pt-1 md:gap-5 md:pt-3">
+      <PageHeader
+        eyebrow={hero.eyebrow}
+        title={hero.title}
+        support={hero.support}
+        actions={
+          <div className="hq-chip-gold inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm">
             <CoinIcon size={15} title="Coins" />
             <PulseOnChange value={wallet.totalCoins}>
               <span className="tabular-nums">{wallet.totalCoins}</span>
             </PulseOnChange>
-            <span className="text-amber-100/70">spendable</span>
+            <span>spendable</span>
           </div>
-        </div>
-      </GlassCard>
+        }
+      />
 
       <StreakFreezeCard />
 
-      <div className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
+      <div className="grid gap-3 xl:grid-cols-[0.8fr_1.2fr] xl:gap-5">
         <ProfilePanel
           data={{
             version,
@@ -105,18 +98,14 @@ export function ShopPage() {
         />
 
         <GlassCard className="h-full overflow-hidden">
-          <div className="scrollbar-none -mx-1 mb-5 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
+          <div className="scrollbar-none -mx-1 mb-3 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
             {(Object.keys(categoryLabels) as ShopCategory[]).map((category) => (
               <button
                 key={category}
                 type="button"
                 onClick={() => setSelectedCategory(category)}
-                className={cn(
-                  "min-h-11 shrink-0 snap-start rounded-full px-4 py-2 text-sm transition",
-                  selectedCategory === category
-                    ? "bg-white/10 text-white"
-                    : "bg-white/5 text-[var(--color-text-muted)] hover:text-white",
-                )}
+                aria-pressed={selectedCategory === category}
+                className={cn("hq-tab shrink-0 snap-start", selectedCategory === category && "hq-tab-active")}
               >
                 {categoryLabels[category]}
               </button>
@@ -146,6 +135,7 @@ export function ShopPage() {
                     locked={locked}
                     lockReason={lockReason}
                     pending={pendingShopItemIds.includes(item.id)}
+                    coins={wallet.totalCoins}
                     onPurchase={setPendingPurchase}
                   />
                 );

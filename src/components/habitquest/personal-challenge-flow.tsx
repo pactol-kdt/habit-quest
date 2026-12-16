@@ -21,7 +21,7 @@ type GoalCategory = "complete" | "measure" | "streak" | "consistency" | "group";
 type Step = "goal" | "habits" | "plan" | "review";
 
 const FIELD =
-  "min-h-11 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-base text-white outline-none focus-visible:border-cyan-200/70";
+  "hq-field";
 
 const GOALS: { id: GoalCategory; title: string; detail: string }[] = [
   { id: "complete", title: "Complete a habit", detail: "Finish it a set number of times." },
@@ -303,7 +303,7 @@ export function PersonalChallengeFlow({
                   setTemplateKey(null);
                   setStep("habits");
                 }}
-                className="min-h-11 rounded-2xl border border-white/10 px-4 py-3 text-left hover:bg-white/5 focus-visible:border-cyan-200/70"
+                className="min-h-11 rounded-2xl border border-white/10 px-4 py-3 text-left hover:bg-white/5"
               >
                 <span className="block text-sm font-medium text-white">{goal.title}</span>
                 <span className="mt-1 block text-sm text-[var(--color-text-muted)]">{goal.detail}</span>
@@ -311,7 +311,7 @@ export function PersonalChallengeFlow({
             ))}
             <button
               type="button"
-              className="min-h-11 text-left text-sm text-cyan-100 underline-offset-2 hover:underline"
+              className="hq-text-accent min-h-11 text-left text-sm underline-offset-2 hover:underline"
               onClick={() => setShowTemplates((value) => !value)}
             >
               {showTemplates ? "Hide templates" : "Start from a template"}

@@ -135,10 +135,10 @@ export function AdminPage() {
   }
 
   return (
-    <div className="grid gap-4 pt-4 md:gap-6 md:pt-6">
-      <GlassCard className="rounded-[1.75rem] p-4 md:rounded-[2rem] md:p-8">
+    <div className="grid min-w-0 gap-3 pt-1 md:gap-5 md:pt-3">
+      <GlassCard className="rounded-[0.9rem] sm:rounded-[1.15rem] p-4 md:rounded-[0.9rem] md:p-8">
         <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">Admin</p>
-        <h1 className="section-title mt-2 text-3xl text-white sm:text-4xl">Catalog & roles</h1>
+        <h1 className="section-title mt-2 text-2xl text-white sm:text-3xl">Catalog & roles</h1>
         <p className="mt-3 max-w-2xl text-sm text-[var(--color-text-muted)]">
           Manage global shop/achievement catalogs in PostgreSQL and promote users to admin.
         </p>

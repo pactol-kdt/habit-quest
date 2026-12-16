@@ -45,8 +45,11 @@ export function QuestChapterCard({
                 : arc?.description}
           </p>
         </div>
+        <p className={!unlocked ? "hq-status-locked" : allClaimed ? "hq-status-done" : arc?.completed && !arc.claimed ? "hq-status-ready" : "text-xs text-[var(--color-text-muted)]"}>
+          {!unlocked ? "Locked" : allClaimed ? "Claimed" : arc?.completed && !arc.claimed ? "Ready to claim" : "In progress"}
+        </p>
         {unlocked && arc && !allClaimed ? (
-          <div className="shrink-0 text-sm tabular-nums text-[var(--color-text-muted)]">
+          <div className="shrink-0 text-sm tabular-nums text-white">
             {Math.min(arc.progress, arc.target)}/{arc.target}
           </div>
         ) : null}

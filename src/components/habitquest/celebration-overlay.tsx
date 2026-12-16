@@ -1,9 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useRef } from "react";
+import { useEffect } from "react";
 import { CosmeticPreview } from "~/components/habitquest/cosmetic-art";
-import { useDialogA11y } from "~/hooks/use-dialog-a11y";
 import { useHabitQuestStore } from "~/store/habitquest-store";
 import type { CelebrationEvent, CelebrationKind } from "~/types/habitquest";
 
@@ -46,6 +45,8 @@ export function CelebrationOverlay() {
   );
 }
 
+const CELEBRATION_MS = 6000;
+
 function CelebrationDialog({
   celebration,
   onClose,
@@ -53,8 +54,19 @@ function CelebrationDialog({
   celebration: CelebrationEvent;
   onClose: () => void;
 }) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  useDialogA11y(panelRef, onClose);
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+    const timer = window.setTimeout(onClose, CELEBRATION_MS);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
   const shopItem = useHabitQuestStore((state) =>
     celebration.itemId
       ? (state.shopItems.find((entry) => entry.id === celebration.itemId) ?? null)
@@ -63,80 +75,43 @@ function CelebrationDialog({
 
   return (
         <motion.div
-          className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:px-4"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+          className="pointer-events-none fixed inset-x-0 top-[calc(4.75rem+env(safe-area-inset-top))] z-[35] flex justify-center px-3 sm:top-24"
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 8 }}
         >
-          <button
-            type="button"
-            aria-label="Dismiss celebration"
-            className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm"
-            onClick={onClose}
-          />
-          <motion.div
-            ref={panelRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="celebration-title"
-            tabIndex={-1}
-            initial={{ opacity: 0, scale: 0.88, y: 24 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94, y: 12 }}
-            transition={{ type: "spring", stiffness: 260, damping: 22 }}
-            className="relative w-full max-w-lg overflow-hidden rounded-t-[1.5rem] border border-white/15 bg-[rgba(8,14,28,0.92)] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] outline-none sm:rounded-[2rem] sm:p-8"
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-auto relative w-full max-w-sm overflow-hidden rounded-3xl border border-white/15 bg-[rgba(8,14,28,0.94)] p-4 shadow-[0_16px_50px_rgba(0,0,0,0.45)]"
           >
-            <motion.div
-              className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${KIND_ACCENT[celebration.kind]}`}
-              initial={{ opacity: 0.4 }}
-              animate={{ opacity: [0.35, 0.7, 0.45] }}
-              transition={{ duration: 2.4, repeat: Infinity }}
-            />
-            <motion.div
-              className="pointer-events-none absolute -left-10 top-8 h-32 w-32 rounded-full bg-cyan-300/20 blur-3xl"
-              animate={{ x: [0, 40, 0], y: [0, 18, 0] }}
-              transition={{ duration: 3.2, repeat: Infinity }}
-            />
-            <motion.div
-              className="pointer-events-none absolute -right-8 bottom-4 h-36 w-36 rounded-full bg-amber-300/15 blur-3xl"
-              animate={{ x: [0, -30, 0], y: [0, -16, 0] }}
-              transition={{ duration: 2.8, repeat: Infinity }}
-            />
-
-            <div className="relative">
+            <div className={`pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b ${KIND_ACCENT[celebration.kind]}`} />
+            <div className="relative flex items-start gap-3">
               {shopItem ? (
-                <motion.div
-                  className="mb-5 flex justify-center"
-                  initial={{ scale: 0.72, opacity: 0, y: 10 }}
-                  animate={{ scale: 1, opacity: 1, y: 0 }}
-                  transition={{ type: "spring", stiffness: 280, damping: 18 }}
-                >
-                  <CosmeticPreview
-                    item={shopItem}
-                    className="h-32 w-32 rounded-[1.75rem] border border-white/15 bg-white/5 shadow-[0_0_48px_rgba(245,193,93,0.22)] sm:h-40 sm:w-40"
-                  />
-                </motion.div>
+                <CosmeticPreview
+                  item={shopItem}
+                  className="h-14 w-14 shrink-0 rounded-2xl border border-white/15 bg-white/5"
+                />
               ) : null}
-              <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
-                {KIND_LABEL[celebration.kind]}
-              </p>
-              <h2 id="celebration-title" className="section-title mt-3 text-2xl text-white sm:text-3xl md:text-4xl">
-                {celebration.title}
-              </h2>
-              {celebration.description ? (
-                <p className="mt-3 text-sm leading-6 text-[var(--color-text-muted)] md:text-base">
-                  {celebration.description}
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] uppercase tracking-[0.22em] text-[var(--color-text-muted)]">
+                  {KIND_LABEL[celebration.kind]}
                 </p>
-              ) : null}
+                <p className="mt-1 text-base font-semibold text-white">{celebration.title}</p>
+                {celebration.description ? (
+                  <p className="mt-1 text-sm leading-5 text-[var(--color-text-muted)]">{celebration.description}</p>
+                ) : null}
+              </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="mt-6 min-h-12 w-full rounded-full hq-btn-accent px-5 py-3 text-sm font-semibold text-slate-950 transition hover:scale-[1.02] sm:w-auto"
+                aria-label="Dismiss celebration"
+                className="min-h-11 shrink-0 rounded-full px-3 text-sm text-[var(--color-text-muted)] hover:text-white"
               >
-                Continue
+                Dismiss
               </button>
             </div>
-          </motion.div>
+          </div>
         </motion.div>
   );
 }

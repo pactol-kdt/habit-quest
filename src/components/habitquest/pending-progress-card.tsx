@@ -32,7 +32,7 @@ export function PendingProgressCard() {
     todayCombo > 0;
 
   return (
-    <GlassCard className="rounded-[1.75rem]">
+    <GlassCard className="rounded-[0.9rem] sm:rounded-[1.15rem]">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">

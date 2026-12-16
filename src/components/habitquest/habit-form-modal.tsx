@@ -218,22 +218,22 @@ function HabitFormDialog({
       aria-modal="true"
       aria-labelledby="habit-form-title"
       tabIndex={-1}
-      className="glass-panel flex max-h-[min(92dvh,900px)] w-full max-w-2xl flex-col overflow-hidden rounded-t-[1.5rem] border border-white/10 outline-none sm:rounded-[1.75rem] md:rounded-[2rem]"
+      className="glass-panel flex max-h-[min(92dvh,900px)] w-full max-w-2xl flex-col overflow-hidden rounded-t-[1rem] border border-white/10 outline-none sm:rounded-[1.25rem]"
       initial={{ y: 20, opacity: 0, scale: 0.98 }}
       animate={{ y: 0, opacity: 1, scale: 1 }}
       exit={{ y: 12, opacity: 0, scale: 0.96 }}
       transition={{ duration: 0.2 }}
       onClick={(event) => event.stopPropagation()}
     >
-      <div className="flex items-start justify-between gap-4 border-b border-white/10 px-4 py-4 sm:px-5 sm:pt-5 md:px-8 md:pt-8">
+      <div className="flex items-start justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-5 sm:py-4 md:px-6">
         <div>
-          <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
+          <p className="text-[11px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
             Habit loop
           </p>
-          <h2 id="habit-form-title" className="section-title mt-2 text-2xl text-white md:text-3xl">
+          <h2 id="habit-form-title" className="section-title mt-1 text-[1.35rem] text-white md:text-2xl">
             {habit ? "Refine this habit" : "New habit"}
           </h2>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--color-text-muted)]">
+          <p className="mt-1 max-w-xl text-[13px] leading-5 text-[var(--color-text-muted)]">
             Name it, choose when it happens, and how much level progress it is worth. The rest can wait.
           </p>
         </div>
@@ -246,14 +246,14 @@ function HabitFormDialog({
         </button>
       </div>
 
-      <div className="grid flex-1 gap-5 overflow-y-auto px-4 py-5 sm:px-5 md:px-8 md:py-6">
+      <div className="grid flex-1 gap-3.5 overflow-y-auto px-4 py-4 sm:px-5 md:px-6 md:py-5">
         <label className="grid gap-2">
           <span className="text-sm text-[var(--color-text-muted)]">What will you do?</span>
           <input
             value={values.title}
             onChange={(event) => updateField("title", event.target.value)}
             placeholder="Stretch for 5 minutes"
-            className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition focus:border-cyan-300/50 focus:bg-white/7"
+            className="hq-field"
           />
         </label>
 
@@ -330,7 +330,7 @@ function HabitFormDialog({
                 className={cn(
                   "min-h-11 rounded-2xl border px-2 py-2.5 text-sm transition md:px-3",
                   values.difficulty === key
-                    ? "border-cyan-300/60 bg-cyan-300/10 text-white"
+                    ? "hq-selected"
                     : "border-white/10 bg-white/5 text-[var(--color-text-muted)] hover:border-white/20 hover:text-white",
                 )}
               >
@@ -347,24 +347,30 @@ function HabitFormDialog({
         <div className="space-y-3">
           <p className="text-sm text-[var(--color-text-muted)]">Tracking</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {(["simple", "quantity", "counter", "duration"] as TrackingKind[]).map((kind) => (
+            {([
+              ["simple", "Check"],
+              ["quantity", "Amount"],
+              ["counter", "Count"],
+              ["duration", "Time"],
+            ] as const).map(([kind, label]) => (
               <button
                 key={kind}
                 type="button"
-                onClick={() => updateField("trackingKind", kind)}
+                aria-pressed={(values.trackingKind ?? "simple") === kind}
+                onClick={() => updateField("trackingKind", kind as TrackingKind)}
                 className={cn(
-                  "min-h-11 rounded-2xl border px-2 py-2 text-sm capitalize",
+                  "min-h-11 rounded-2xl border px-2 py-2 text-sm",
                   (values.trackingKind ?? "simple") === kind
-                    ? "border-cyan-300/60 bg-cyan-300/10 text-white"
+                    ? "border-violet-300/60 bg-violet-400/15 text-white"
                     : "border-white/10 bg-white/5 text-[var(--color-text-muted)]",
                 )}
               >
-                {kind}
+                {label}
               </button>
             ))}
           </div>
           {(values.trackingKind ?? "simple") === "simple" ? (
-            <p className="text-sm text-[var(--color-text-muted)]">A simple habit is still one check when you finish it.</p>
+            <p className="text-sm text-[var(--color-text-muted)]">A check habit finishes in one tap. Amount, count, and time stay optional.</p>
           ) : (
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="text-sm text-[var(--color-text-muted)]">
@@ -373,7 +379,7 @@ function HabitFormDialog({
                   value={values.trackingFull ?? ""}
                   onChange={(event) => updateField("trackingFull", event.target.value)}
                   inputMode="decimal"
-                  className="mt-1 min-h-11 w-full rounded-2xl border border-white/10 bg-transparent px-3 text-white"
+                  className="hq-field mt-1"
                   placeholder={(values.trackingKind ?? "simple") === "duration" ? "Minutes" : "Amount"}
                 />
               </label>
@@ -383,7 +389,7 @@ function HabitFormDialog({
                   value={values.trackingMinimum ?? ""}
                   onChange={(event) => updateField("trackingMinimum", event.target.value)}
                   inputMode="decimal"
-                  className="mt-1 min-h-11 w-full rounded-2xl border border-white/10 bg-transparent px-3 text-white"
+                  className="hq-field mt-1"
                 />
               </label>
               <label className="text-sm text-[var(--color-text-muted)]">
@@ -392,7 +398,7 @@ function HabitFormDialog({
                   value={values.trackingUnit ?? ""}
                   onChange={(event) => updateField("trackingUnit", event.target.value)}
                   list="habit-unit-presets"
-                  className="mt-1 min-h-11 w-full rounded-2xl border border-white/10 bg-transparent px-3 text-white"
+                  className="hq-field mt-1"
                 />
               </label>
               <label className="text-sm text-[var(--color-text-muted)]">
@@ -401,7 +407,7 @@ function HabitFormDialog({
                   value={values.trackingStep ?? ""}
                   onChange={(event) => updateField("trackingStep", event.target.value)}
                   inputMode="decimal"
-                  className="mt-1 min-h-11 w-full rounded-2xl border border-white/10 bg-transparent px-3 text-white"
+                  className="hq-field mt-1"
                   placeholder="1"
                 />
               </label>
@@ -466,7 +472,7 @@ function HabitFormDialog({
                   value={values.stackAfter}
                   onChange={(event) => updateField("stackAfter", event.target.value)}
                   placeholder="I pour coffee"
-                  className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition focus:border-cyan-300/50 focus:bg-white/7"
+                  className="hq-field"
                 />
               </label>
             )}
@@ -478,7 +484,7 @@ function HabitFormDialog({
                   type="time"
                   value={values.cueTime ?? ""}
                   onChange={(event) => updateField("cueTime", event.target.value || null)}
-                  className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition focus:border-cyan-300/50"
+                  className="hq-field"
                 />
               </label>
               <label className="grid gap-2">
@@ -487,7 +493,7 @@ function HabitFormDialog({
                   value={values.cueContext}
                   onChange={(event) => updateField("cueContext", event.target.value)}
                   placeholder="Kitchen, desk, gym"
-                  className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition focus:border-cyan-300/50"
+                  className="hq-field"
                 />
               </label>
             </div>
@@ -498,7 +504,7 @@ function HabitFormDialog({
                 value={values.tinyVersion}
                 onChange={(event) => updateField("tinyVersion", event.target.value)}
                 placeholder="One push-up"
-                className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition focus:border-cyan-300/50"
+                className="hq-field"
               />
             </label>
 
@@ -508,7 +514,7 @@ function HabitFormDialog({
                 value={values.identityWhy}
                 onChange={(event) => updateField("identityWhy", event.target.value)}
                 placeholder="starts the day in my body"
-                className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition focus:border-amber-300/40"
+                className="hq-field"
               />
             </label>
 
@@ -518,7 +524,7 @@ function HabitFormDialog({
                 value={values.desiredFeeling}
                 onChange={(event) => updateField("desiredFeeling", event.target.value)}
                 placeholder="Clear-headed"
-                className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition focus:border-amber-300/40"
+                className="hq-field"
               />
             </label>
 
@@ -529,7 +535,7 @@ function HabitFormDialog({
                 onChange={(event) => updateField("description", event.target.value)}
                 placeholder="Anything that makes the action obvious."
                 rows={2}
-                className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition focus:border-cyan-300/50 focus:bg-white/7"
+                className="hq-field"
               />
             </label>
 
@@ -582,7 +588,7 @@ function StackModeButton({
       className={cn(
         "min-h-11 rounded-2xl border px-3 py-2.5 text-sm transition",
         active
-          ? "border-cyan-300/60 bg-cyan-300/10 text-white"
+          ? "hq-selected"
           : "border-white/10 bg-white/5 text-[var(--color-text-muted)] hover:border-white/20 hover:text-white",
       )}
     >
@@ -607,15 +613,15 @@ function StackFormulaPreview({
 
   return (
     <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3">
-      <p className="text-[11px] uppercase tracking-[0.18em] text-cyan-200/80">Your formula</p>
+      <p className="hq-text-accent text-[11px] uppercase tracking-[0.18em]">Your formula</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <PreviewChip muted={!hasAfter}>{hasAfter ? after : "the cue"}</PreviewChip>
-        <span aria-hidden className="text-cyan-200/70">
+        <span aria-hidden className="hq-text-accent">
           →
         </span>
         <PreviewChip muted={!hasWill}>{hasWill ? will : "the new habit"}</PreviewChip>
       </div>
-      <p className="mt-3 text-sm leading-6 text-cyan-100">
+      <p className="mt-3 text-sm leading-6 text-[var(--color-text)]">
         {formula ?? "After [cue], I will [habit]"}
       </p>
       {cueLine ? (
@@ -632,7 +638,7 @@ function PreviewChip({ children, muted }: { children: string; muted: boolean }) 
     <span
       className={cn(
         "max-w-full truncate rounded-full px-3 py-1.5 text-sm",
-        muted ? "bg-white/5 text-[var(--color-text-muted)]" : "bg-cyan-300/15 text-cyan-50",
+        muted ? "bg-white/5 text-[var(--color-text-muted)]" : "hq-chip-accent border",
       )}
     >
       {children}
@@ -696,7 +702,7 @@ function StackAfterDropdown({
         className={cn(
           "flex w-full min-h-[3.25rem] items-center justify-between gap-3 rounded-2xl border bg-white/5 px-4 py-3 text-left text-sm outline-none transition",
           open
-            ? "border-cyan-300/50 text-white"
+            ? "border-[var(--color-cyan)] text-white"
             : "border-white/10 text-white hover:border-white/20",
         )}
       >
@@ -706,7 +712,7 @@ function StackAfterDropdown({
         <span
           aria-hidden
           className={cn(
-            "shrink-0 text-[10px] text-cyan-200/80 transition-transform",
+            "hq-text-accent shrink-0 text-[10px] transition-transform",
             open ? "rotate-180" : "",
           )}
         >
@@ -735,7 +741,7 @@ function StackAfterDropdown({
                     className={cn(
                       "flex w-full rounded-[0.95rem] px-3 py-2.5 text-left text-sm transition",
                       isActive
-                        ? "bg-cyan-300/15 text-white"
+                        ? "hq-selected text-white"
                         : "text-white/90 hover:bg-white/5 hover:text-white",
                     )}
                   >

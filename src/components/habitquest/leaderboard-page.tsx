@@ -5,6 +5,7 @@ import type { LevelLeaderboardEntry } from "~/app/actions/leaderboard";
 import { getLeaderboardRequest } from "~/lib/v1/requests";
 import { AvatarWithFrame } from "~/components/habitquest/cosmetic-art";
 import { GlassCard } from "~/components/habitquest/glass-card";
+import { PageHeader } from "~/components/habitquest/page-header";
 import { ExpIcon } from "~/components/habitquest/icons/exp-icon";
 import { StreakFlame } from "~/components/habitquest/streak-flame";
 import { PAGE_HEROES } from "~/lib/habitquest/copy";
@@ -55,7 +56,7 @@ function LeaderboardRow({ entry }: { entry: LevelLeaderboardEntry }) {
       className={cn(
         "flex min-w-0 items-center gap-3 overflow-hidden rounded-3xl border px-4 py-3",
         entry.isYou
-          ? "border-cyan-300/30 bg-cyan-300/10"
+          ? "hq-card-next"
           : "border-white/10 bg-white/4",
       )}
     >
@@ -69,7 +70,7 @@ function LeaderboardRow({ entry }: { entry: LevelLeaderboardEntry }) {
         <div className="flex min-w-0 items-center gap-2">
           <p className="truncate font-semibold text-white">{entry.displayName}</p>
           {entry.isYou ? (
-            <span className="shrink-0 text-xs font-normal uppercase tracking-[0.18em] text-cyan-200">
+            <span className="hq-text-accent shrink-0 text-xs font-normal uppercase tracking-[0.18em]">
               You
             </span>
           ) : null}
@@ -131,41 +132,40 @@ export function LeaderboardPage() {
   const hero = PAGE_HEROES.leaderboard;
 
   return (
-    <div className="grid gap-4 pt-4 md:gap-6 md:pt-6">
-      <GlassCard className="overflow-hidden rounded-[1.75rem] p-4 md:rounded-[2rem] md:p-8">
-        <div className="grid gap-8 xl:grid-cols-[1.35fr_0.85fr]">
+    <div className="grid min-w-0 gap-3 pt-1 md:gap-5 md:pt-3">
+      <PageHeader
+        eyebrow={hero.eyebrow}
+        title={hero.title}
+        support={hero.support}
+        actions={
+          <button
+            type="button"
+            onClick={load}
+            disabled={pending}
+            title={pending ? "Refreshing…" : "Refresh"}
+            aria-label={pending ? "Refreshing" : "Refresh"}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] bg-white/5 text-[var(--color-text-muted)] transition hover:text-white disabled:opacity-50"
+          >
+            <RefreshIcon />
+          </button>
+        }
+      />
+      <GlassCard>
+        <div className="grid gap-6 xl:grid-cols-[1.35fr_0.85fr]">
           <div className="min-w-0">
-            <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
-              {hero.eyebrow}
-            </p>
-            <div className="mt-2 flex items-center gap-3">
-              <h1 className="section-title min-w-0 flex-1 truncate text-2xl text-white sm:text-4xl md:text-5xl">
-                {hero.title}
-              </h1>
-              <button
-                type="button"
-                onClick={load}
-                disabled={pending}
-                title={pending ? "Refreshing…" : "Refresh"}
-                aria-label={pending ? "Refreshing" : "Refresh"}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-[var(--color-text-muted)] transition hover:border-white/20 hover:text-white disabled:opacity-50"
-              >
-                <RefreshIcon />
-              </button>
-            </div>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--color-text-muted)] md:text-base md:leading-7">
-              {hero.support}
+            <p className="text-sm leading-6 text-[var(--color-text-muted)]">
+              Your row stays marked when you are on the board. Guests can read the rules and need an account to appear.
             </p>
           </div>
 
-          <div className="min-w-0 overflow-hidden rounded-[1.75rem] border border-cyan-300/20 bg-gradient-to-br from-cyan-400/10 via-sky-300/5 to-transparent p-5">
-            <p className="text-xs uppercase tracking-[0.24em] text-cyan-100/80">Your standing</p>
+          <div className="min-w-0 overflow-hidden rounded-[1.15rem] border border-[var(--color-border)] bg-[var(--color-bg)] p-5">
+            <p className="text-xs uppercase tracking-[0.24em] text-[var(--color-text-muted)]">Your standing</p>
             {you && yourTier ? (
               <div className="mt-3 flex min-w-0 items-center gap-4">
                 <AvatarWithFrame
                   avatar={resolveCosmetic(you.avatarItemId)}
                   frame={resolveCosmetic(you.frameItemId)}
-                  className="h-14 w-14 shrink-0 border border-cyan-300/20"
+                  className="h-14 w-14 shrink-0 border border-[var(--color-border)]"
                 />
                 <div className="min-w-0 flex-1 overflow-hidden">
                   <h2 className="text-2xl font-semibold text-white md:text-3xl">
@@ -211,7 +211,7 @@ export function LeaderboardPage() {
         </div>
       </GlassCard>
 
-      <GlassCard className="overflow-hidden rounded-[1.75rem]">
+      <GlassCard className="overflow-hidden rounded-[0.9rem] sm:rounded-[1.15rem]">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
@@ -228,8 +228,12 @@ export function LeaderboardPage() {
         {error ? (
           <p className="rounded-3xl border border-rose-300/20 bg-rose-300/10 px-4 py-3 text-sm text-rose-100">
             {!authUser
-              ? "Rankings are account-only. Open Profile to create an account or sign in."
+              ? "Rankings need an account. Use Save progress, or create one from your profile."
               : error}
+          </p>
+        ) : !authUser && !error ? (
+          <p className="rounded-3xl border border-rose-300/20 bg-rose-300/10 px-4 py-3 text-sm text-rose-100">
+            Rankings need an account. Use Save progress, or create one from your profile.
           </p>
         ) : pending && entries.length === 0 ? (
           <div className="space-y-3">

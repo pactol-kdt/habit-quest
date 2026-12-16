@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.21.2 - December 16, 2026 - Overall UX and design
+
+### Changed
+- The app uses one quieter surface, border, and accent language. Purchased themes still recolor the shell.
+- Goals is a primary destination for personal challenges. Rewards keeps the official week and season. Friends, inventory, and the rest of You stay reachable. Old links still open the same pages.
+- Page headers, cards, tabs, fields, and status labels follow the same pattern. Personal challenge creation is unchanged.
+- Today keeps the measured tracking actions. The daily count and progress are easier to see before the habit list.
+- Habits is the roster. Mastery, the shop, inventory, pets, quests, achievements, friends, and settings use clearer states and the same layout.
+- On a phone, the header shows your character, level, coins, and Shop. The bottom bar is Today, Habits, Goals, Rewards, and You. Touch targets stay at least 44px on the main controls.
+- Count and amount habits still show one quick add and Finish. Adjust is in the habit menu, with Details, and it opens in a dialog. Timers, Undo finish, and the nonblocking celebration stay as they were.
+- Creating an account still works when the app is opened at 127.0.0.1.
+
 ## 0.21.1 - December 15, 2026 - Personal challenge experience
 
 ### Changed

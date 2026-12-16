@@ -40,7 +40,7 @@ export function ProfileWardrobe({
   const pending = selected ? pendingShopItemIds.includes(selected.id) : false;
 
   return (
-    <GlassCard className="min-w-0 rounded-[1.75rem] p-4 md:p-6">
+    <GlassCard className="min-w-0 rounded-[0.9rem] sm:rounded-[1.15rem] p-4 md:p-6">
       <div
         role="tablist"
         aria-label="Cosmetic types"
@@ -58,12 +58,7 @@ export function ProfileWardrobe({
                 setCategory(entry.category);
                 setSelectedId(null);
               }}
-              className={cn(
-                "min-h-11 shrink-0 snap-start rounded-full px-4 py-2 text-sm transition",
-                active
-                  ? "bg-white/10 text-white"
-                  : "bg-white/5 text-[var(--color-text-muted)] hover:text-white",
-              )}
+              className={cn("hq-tab shrink-0 snap-start", active && "hq-tab-active")}
             >
               {entry.label}
             </button>
@@ -82,7 +77,7 @@ export function ProfileWardrobe({
             </div>
             {selected.owned ? (
               selected.id === equippedId ? (
-                <span className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-cyan-300/30 bg-cyan-300/15 px-4 py-2 text-sm font-semibold text-cyan-50">
+                <span className="hq-chip-accent inline-flex min-h-10 shrink-0 items-center rounded-full border px-4 py-2 text-sm font-semibold">
                   Equipped
                 </span>
               ) : (
@@ -116,7 +111,7 @@ export function ProfileWardrobe({
               className={cn(
                 "size-16 shrink-0 overflow-hidden rounded-2xl border border-white/10 transition",
                 !item.owned && "opacity-45 grayscale",
-                isEquipped && "ring-2 ring-cyan-300",
+                isEquipped && "ring-2 ring-[var(--color-cyan)]",
                 isSelected && "border-white",
               )}
             >

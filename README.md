@@ -11,7 +11,7 @@ npm run dev
 
 `next dev` loads [`.env.local`](.env.local) (gitignored). Copy from [`.env.example`](.env.example) if you don’t have one yet.
 
-Open `http://localhost:3000`.
+Open `http://localhost:3001`. `npm run dev` listens on port 3001.
 
 ## Environment
 
@@ -45,7 +45,7 @@ Push reminders:
 1. Enable in **Settings → Daily reminder** (grants notification permission + stores a push subscription + timezone).
 2. Habits with a time get a push during that local hour while they are still due. Habits without a time get a **6:00 AM** digest.
 3. Host must run HTTPS (or localhost for dev).
-4. Local smoke test: `curl http://localhost:3000/api/cron/reminders`
+4. Local smoke test: `curl http://localhost:3001/api/cron/reminders`
 
 **Vercel Cron (Hobby-safe)**
 
@@ -154,8 +154,8 @@ src/
 - A schedule change is recorded from that day forward. Days with no recorded schedule stay unknown and are not counted as missed
 - Habit mastery is separate from character level. Full finish `10` MXP, minimum finish `5` MXP, derived from completion records (`full * 10 + minimum * 5`). Older records without `minimum: true` count as full finishes. Undo removes that MXP. Difficulty, critical hits, combos, coins, season XP, and streak freezes do not change it
 - Mastery level `L` requires `(L - 1) * (L + 18)` cumulative MXP. Leaving level `L` costs `2 * L + 18`. v0.19.0 used `10 * L * (L - 1)` and `20 * L`; lifetime MXP was not rewritten. Ranks stay at the same levels: Novice 1 (0), Apprentice 5 (92), Adept 10 (252), Expert 20 (722), Master 30 (1,392), Grandmaster 50 (3,332), Legend 75 (6,882). A perfect daily habit reaches those ranks in about 0, 10, 26, 73, 140, 334, and 689 full finishes. Legend is the top name; levels continue. Mastery level is accumulated practice. Consistency is adherence to the chosen schedule
-- A habit can track a quantity, a count, or a duration instead of a check. Progress is stored per day and does not pay a reward. A finish is confirmed when the minimum or full target is met, and it pays the same reward as a simple habit of that difficulty. Upgrading a minimum finish to a full finish the same day pays only the difference. Schema revision is 18. Guest saves are version 4. A timer keeps the timezone where it started. A progress retry older than the recent list is ignored, and a delayed change that is still inside that list is kept. A signed-in save records one occurrence timezone. The next day opens at midnight in that zone. A supplied timezone cannot open tomorrow early or reopen a recorded day.
-- Personal challenges are separate from official weekly and monthly challenges. Official challenges still pay their rewards. A personal challenge derives progress from completions and measured day progress, stores no second live counter, and pays nothing. The Personal tab leads with current goals. Creation is a guided flow. Schema revision 18 adds `personal_challenges`. Five challenges can be open. A challenge lasts 1–90 days and can start today or up to 90 days ahead. Quantity and counter goals use one habit and that habit's unit. Duration is seconds. Consistency needs 5 eligible days, and success compares the exact ratio rather than the rounded percent. A streak counts the best eligible run inside the challenge. The result freezes after the end date. A saved timer recovery does not change a frozen result. Guest and account saves share the same rules. A full save keeps account challenges that the payload does not include, and it cannot raise a revision, lock a new target, or invent a settled result on an existing account. `npm run test:e2e` runs isolated browser checks with the installed Chrome channel and does not touch existing browser profiles.
+- A habit can track a quantity, a count, or a duration instead of a check. Progress is stored per day and does not pay a reward. Today shows one quick add and an explicit Finish action for counts and amounts. Finish means the player did the full amount. It raises the stored amount only up to the full target and records one full finish, or upgrades a minimum finish, in one change. Adding up to the target does not finish the habit by itself. Undo finish removes the completion and keeps the logged amount. A celebration does not cover the page. A finish is confirmed when the minimum or full target is met, and it pays the same reward as a simple habit of that difficulty. Upgrading a minimum finish to a full finish the same day pays only the difference. Schema revision is 18. Guest saves are version 4. A timer keeps the timezone where it started. A progress retry older than the recent list is ignored, and a delayed change that is still inside that list is kept. A signed-in save records one occurrence timezone. The next day opens at midnight in that zone. A supplied timezone cannot open tomorrow early or reopen a recorded day.
+- Personal challenges are separate from official weekly and monthly challenges. Official challenges still pay their rewards. A personal challenge derives progress from completions and measured day progress, stores no second live counter, and pays nothing. Goals leads with current personal challenges. Creation is a guided flow. Old `/personal` links still open that page. Week and Season stay on Rewards. Schema revision 18 adds `personal_challenges`. Five challenges can be open. A challenge lasts 1–90 days and can start today or up to 90 days ahead. Quantity and counter goals use one habit and that habit's unit. Duration is seconds. Consistency needs 5 eligible days, and success compares the exact ratio rather than the rounded percent. A streak counts the best eligible run inside the challenge. The result freezes after the end date. A saved timer recovery does not change a frozen result. Guest and account saves share the same rules. A full save keeps account challenges that the payload does not include, and it cannot raise a revision, lock a new target, or invent a settled result on an existing account. `npm run test:e2e` runs isolated browser checks with the installed Chrome channel and does not touch existing browser profiles.
 - An individual habit streak counts consecutive scheduled finishes. Missed scheduled days break it. Paused, archived, and unscheduled days are skipped. Unknown schedule days stop a verified streak. Today stays open until the day ends. It is not the calendar streak
 - Consistency is scheduled finishes / (finishes + misses). Windows include today: last 30 local dates (`today` through `today - 29`) and last 90 (`today` through `today - 89`). All history starts at the habit's creation date. An unfinished today is left out. No eligible days shows an insufficient-history state, not 0% or 100%
 
@@ -163,22 +163,21 @@ src/
 
 User-facing release notes live in `src/lib/habitquest/changelog.ts`. Put a new entry at the top. Write what people can do now, and only include changes that have already shipped. A date is optional.
 
-## Known gaps at the v0.20.1 checkpoint
+## Browser checks
 
-These are outstanding technical debt. They are not completed verification.
+`npm run test:e2e` uses the installed Chrome channel against `HABITQUEST_TEST_ORIGIN`, or `http://127.0.0.1:3001` when that variable is unset. The suite runs one browser at a time. Each test gets a fresh browser context. It does not open the Wayfarer guest save or the localhost Guest save already stored in a personal browser profile.
 
-Browser click-throughs were not run. The repo has no Playwright or Puppeteer runner, and none was added. `http://127.0.0.1:3001` already held the Wayfarer guest save behind the welcome dialog. `http://localhost:3001` already held a separate Guest save. Those saves were left in place. Still unclicked:
+The v0.21.2 checks cover Today tracking, habit create and edit, habit details, Personal Challenges on Goals, a disposable account created from `127.0.0.1`, and guest routes at desktop, 390px, and 320px. Habits is the roster: each card shows schedule, tracking, mastery, and Edit. Finishing stays on Today. On a 320px Today screen, a long name stays readable because the finish controls sit under the title. Screenshots are written under `e2e/screenshots/` and are not committed.
 
-- Create a counter habit, reject a non-integer, increment, decrement, enter progress directly, record a minimum and a full finish, refresh, and confirm the signed-in save.
-- Pause and archive while a timer is open, including the message the player sees, then save or cancel and retry with the measured history still there.
-- Start a timer on an isolated guest save, create a disposable account through the existing handoff, keep the session, original date, timezone, and elapsed time, stop once, refresh, and confirm a second stop does not add the duration again.
-- Two browser contexts signed in as the same disposable user: concurrent increments, a recoverable sequence conflict, refresh, concurrent timer operations, and the conflict message. Real-time sync is not part of this release.
-- Streak-freeze purchase, insufficient funds, a full inventory, and a duplicate purchase, using a disposable fixture only.
-- Dialog focus trap, Escape, focus restoration, and nested confirmation.
+These browser paths were not part of that pass:
 
-`BootLoader` in `src/components/habitquest/app-shell.tsx` has a pre-existing hydration mismatch. Next.js reported it on the localhost tab at the boot screen (`app-shell.tsx` `BootLoader`). The server and the first client render can disagree because `authChecked`, guest play, and `hydrated` settle in the client store after mount. This checkpoint did not change that branch or add `suppressHydrationWarning`.
+- Guest-to-account migration of a finished measured habit, including timer timezone and a second timer stop.
+- Two signed-in browser contexts racing the same habit, including the conflict message.
+- Streak-freeze purchase, insufficient funds, a full inventory, and a duplicate purchase.
+- Pause and archive while a timer is open.
+- A software keyboard session, and a measured contrast score.
 
-v0.21.0 did not click through Personal Challenges in the browser. The same two saves were left in place, and opening Rewards → Personal on a signed-in session would write the occurrence timezone and settle challenges. Create, progress, refresh, cancel, history, guest handoff, and the 390px and 320px layouts still need a disposable profile.
+A clean browser context that opened the sign-in gate did not print a hydration mismatch. That check does not prove every cached-session boot path. The sticky bottom bar covers the lower part of a phone screen until the page is scrolled.
 
 ## Future hardening
 

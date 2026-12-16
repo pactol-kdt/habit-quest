@@ -171,19 +171,19 @@ export function AuthGate() {
               : "Your habits travel with your account — pick up on any device.";
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center px-3 py-8 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-4 sm:py-10">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.18),_transparent_45%),radial-gradient(circle_at_bottom,_rgba(251,191,36,0.12),_transparent_40%)]" />
-      <GlassCard className="relative z-10 w-full max-w-md rounded-[1.5rem] p-5 sm:rounded-[2rem] sm:p-6 md:p-8">
-        <div className="flex items-center gap-3">
-          <BrandMark className="h-12 w-12 rounded-xl border border-white/10 object-cover" />
-          <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
+    <div className="relative flex min-h-screen items-center justify-center px-4 py-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-4 sm:py-10">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(167,139,250,0.16),_transparent_45%),radial-gradient(circle_at_bottom,_rgba(245,193,93,0.1),_transparent_40%)]" />
+      <GlassCard className="relative z-10 w-full max-w-md rounded-[0.95rem] p-4 sm:rounded-[1.15rem] sm:p-6">
+        <div className="flex items-center gap-2.5">
+          <BrandMark className="h-10 w-10 rounded-lg border border-white/10 object-cover" />
+          <p className="text-[11px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
             HabitQuest
           </p>
         </div>
-        <h1 className="section-title mt-2 text-2xl text-white sm:text-3xl md:text-4xl">
+        <h1 className="section-title mt-2 text-[1.4rem] text-white sm:text-3xl">
           {heading}
         </h1>
-        <p className="mt-3 text-sm leading-6 text-[var(--color-text-muted)]">{support}</p>
+        <p className="mt-2 text-[13px] leading-5 text-[var(--color-text-muted)] sm:text-sm sm:leading-6">{support}</p>
 
         {step === "choose" ? (
           <div className="mt-5 grid gap-3">
@@ -286,7 +286,7 @@ export function AuthGate() {
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition focus:border-cyan-300/50"
+              className="hq-field"
             />
           </label>
           {mode !== "forgot" ? (
@@ -299,7 +299,7 @@ export function AuthGate() {
                 minLength={8}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition focus:border-cyan-300/50"
+                className="hq-field"
               />
             </label>
           ) : null}
@@ -311,7 +311,7 @@ export function AuthGate() {
                 setError(null);
                 setNotice(null);
               }}
-              className="justify-self-start text-sm text-cyan-200 underline-offset-2 hover:underline"
+              className="justify-self-start text-sm text-[var(--color-cyan)] underline-offset-2 hover:underline"
             >
               Forgot password?
             </button>
@@ -344,7 +344,7 @@ export function AuthGate() {
               setError(null);
               setNotice(null);
             }}
-            className="mt-4 text-sm text-cyan-200 underline-offset-2 hover:underline"
+            className="mt-4 text-sm text-[var(--color-cyan)] underline-offset-2 hover:underline"
           >
             Back to sign in
           </button>
@@ -357,7 +357,7 @@ export function AuthGate() {
               setStep("choose");
               setError(null);
             }}
-            className="mt-4 text-sm text-cyan-200 underline-offset-2 hover:underline"
+            className="mt-4 text-sm text-[var(--color-cyan)] underline-offset-2 hover:underline"
           >
             Back
           </button>
@@ -377,7 +377,7 @@ export function AuthGate() {
           {canExtract ? "Continue on this device" : "Try without an account"}
         </button>
 
-        {notice ? <p className="mt-3 text-sm text-cyan-100">{notice}</p> : null}
+        {notice ? <p className="mt-3 text-sm text-[var(--color-text)]">{notice}</p> : null}
         {error ? <p className="mt-3 text-sm text-rose-200">{error}</p> : null}
       </GlassCard>
     </div>

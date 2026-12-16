@@ -284,7 +284,7 @@ function NameStep({
   return (
     <div className="text-center">
       <BrandMark className="mx-auto h-16 w-16 rounded-2xl border border-white/10 object-cover" />
-      <h1 className="section-title mt-6 text-3xl text-white sm:text-4xl">Welcome to HabitQuest</h1>
+      <h1 className="section-title mt-4 text-[1.4rem] text-white sm:mt-6 sm:text-3xl">Welcome to HabitQuest</h1>
       <p className="mt-3 text-sm leading-6 text-[var(--color-text-muted)]">
         Stack a habit onto something you already do, clear it each day, and keep the streak.
       </p>
@@ -309,7 +309,7 @@ function LessonStep({ lesson }: { lesson: (typeof TUTORIAL_LESSONS)[number] }) {
   return (
     <div className="text-center">
       <p className="text-xs uppercase tracking-[0.22em] text-cyan-200">{lesson.eyebrow}</p>
-      <h1 className="section-title mt-3 text-3xl text-white sm:text-4xl">{lesson.title}</h1>
+      <h1 className="section-title mt-2 text-[1.4rem] text-white sm:mt-3 sm:text-3xl">{lesson.title}</h1>
       <p className="mt-3 text-sm leading-6 text-[var(--color-text-muted)]">{lesson.body}</p>
       <LessonVisual lessonId={lesson.id} />
       <ul className="mt-5 space-y-2 text-left text-sm leading-6 text-[var(--color-text-muted)]">

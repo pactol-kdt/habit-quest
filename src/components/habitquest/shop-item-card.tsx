@@ -13,6 +13,7 @@ interface ShopItemCardProps {
   locked: boolean;
   lockReason: string | null;
   pending?: boolean;
+  coins: number;
   onPurchase: (item: ShopItem) => void;
 }
 
@@ -21,31 +22,33 @@ export function ShopItemCard({
   locked,
   lockReason,
   pending = false,
+  coins,
   onPurchase,
 }: ShopItemCardProps) {
+  const shortfall = Math.max(0, item.price - coins);
   return (
     <motion.div layout initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}>
       <GlassCard className={cn("h-full", locked && !item.owned && "opacity-70")}>
-        <div className="mb-5 flex items-start justify-between gap-4">
+        <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
               <span
                 className={cn(
-                  "rounded-full border px-3 py-1 text-[11px] uppercase tracking-[0.2em]",
+                  "rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-[0.14em]",
                   RARITY_STYLES[item.rarity],
                 )}
               >
                 {item.rarity}
               </span>
             </div>
-            <h3 className="mt-3 text-xl font-semibold text-white">{item.name}</h3>
-            <p className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">
+            <h3 className="mt-2 text-[15px] font-semibold text-white sm:text-lg">{item.name}</h3>
+            <p className="mt-1 text-[13px] leading-5 text-[var(--color-text-muted)]">
               {item.description}
             </p>
           </div>
           <CosmeticPreview
             item={item}
-            className="h-16 w-16 rounded-3xl border border-white/10 bg-white/5"
+            className="h-14 w-14 rounded-[0.75rem] border border-white/10 bg-white/5"
           />
         </div>
 
@@ -57,22 +60,29 @@ export function ShopItemCard({
           </span>
         </div>
 
-        <div className="mt-5">
+        <div className="mt-3">
           {item.owned ? (
             <p className="text-sm font-semibold text-emerald-100">Owned</p>
           ) : locked ? (
             <div className="rounded-2xl border border-amber-300/20 bg-amber-300/8 px-4 py-3 text-sm text-amber-100">
-              {lockReason}
+              Locked. {lockReason}
             </div>
           ) : (
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => onPurchase(item)}
-              className="rounded-full hq-btn-accent px-4 py-2 text-sm font-semibold text-slate-950 transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {pending ? "Purchasing…" : "Purchase"}
-            </button>
+            <div className="grid gap-2">
+              {shortfall > 0 ? (
+                <p className="text-sm text-amber-100">Need {shortfall} more coins.</p>
+              ) : (
+                <p className="text-sm text-[var(--color-success)]">Enough coins to buy.</p>
+              )}
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => onPurchase(item)}
+                className="min-h-11 rounded-[0.75rem] hq-btn-accent px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {pending ? "Purchasing…" : "Purchase"}
+              </button>
+            </div>
           )}
         </div>
       </GlassCard>

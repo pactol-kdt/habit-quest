@@ -84,17 +84,18 @@ export function PersonalChallengesPanel() {
   }
 
   return (
-    <div className="grid min-w-0 gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="grid min-w-0 gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="section-title text-2xl text-white sm:text-3xl">Personal challenges</h2>
-          <p className="mt-1 text-sm text-[var(--color-text-muted)]">{openCount} of 5 challenge slots in use</p>
+          <p className="text-[11px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Goals</p>
+          <h1 className="section-title mt-0.5 text-[1.4rem] leading-tight text-white sm:text-3xl">Personal challenges</h1>
+          <p className="mt-1 text-[13px] leading-5 text-[var(--color-text-muted)] sm:text-sm">{openCount} of 5 challenge slots in use. These goals pay no coins or experience.</p>
         </div>
         <button
           type="button"
           disabled={slotsFull}
           onClick={() => openCreate(false)}
-          className="min-h-11 rounded-full bg-white/10 px-4 text-sm text-white disabled:opacity-50"
+          className="hq-btn-accent min-h-11 rounded-[0.75rem] px-3 text-sm font-semibold disabled:opacity-50"
         >
           Create a challenge
         </button>
@@ -107,15 +108,15 @@ export function PersonalChallengesPanel() {
 
       {challenges.length === 0 ? (
         <GlassCard>
-          <h3 className="text-xl text-white">Your next adventure starts here.</h3>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--color-text-muted)]">
+          <h3 className="text-[15px] font-semibold text-white">Your next adventure starts here.</h3>
+          <p className="mt-1.5 max-w-xl text-[13px] leading-5 text-[var(--color-text-muted)]">
             Create a personal challenge from habits you already track. Set a goal, follow your progress, and keep the result when you are done.
           </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" className="min-h-11 rounded-full bg-white/10 px-4 text-sm text-white" onClick={() => openCreate(false)}>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="hq-btn-accent min-h-11 rounded-[0.75rem] px-3 text-sm font-semibold" onClick={() => openCreate(false)}>
               Create a challenge
             </button>
-            <button type="button" className="min-h-11 rounded-full px-4 text-sm text-white hover:bg-white/5" onClick={() => openCreate(true)}>
+            <button type="button" className="hq-btn-quiet min-h-11 rounded-[0.75rem] px-3 text-sm" onClick={() => openCreate(true)}>
               Explore templates
             </button>
           </div>
@@ -296,7 +297,7 @@ function ChallengeCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
             <h3 className="break-words text-lg font-semibold text-white">{challenge.name}</h3>
-            <p className="shrink-0 text-sm text-white">{STATUS_LABELS[score.status]}</p>
+            <span className={statusClass(score.status)}>{STATUS_LABELS[score.status]}</span>
           </div>
           <p className="mt-1 break-words text-sm text-[var(--color-text-muted)]">{objective(challenge)}</p>
         </div>
@@ -312,14 +313,14 @@ function ChallengeCard({
           {challenge.kind === "consistency" ? " Later eligible days can still change this percentage." : ""}
         </motion.p>
       ) : null}
-      <p className="mt-3 text-sm tabular-nums text-white">
+      <p className="mt-3 text-base font-semibold tabular-nums text-white">
         <span className="sr-only">Progress </span>
         {progressLine(challenge, score, current, goal)}
       </p>
       {markers ? (
         <div className="mt-2 flex flex-wrap gap-1" aria-hidden="true">
           {Array.from({ length: score.target }, (_, index) => (
-            <span key={index} className={index < Math.min(score.progress, score.target) ? "h-2.5 w-2.5 rounded-full bg-cyan-200" : "h-2.5 w-2.5 rounded-full bg-white/15"} />
+            <span key={index} className={index < Math.min(score.progress, score.target) ? "hq-fill-accent h-2.5 w-2.5 rounded-full" : "h-2.5 w-2.5 rounded-full bg-white/15"} />
           ))}
         </div>
       ) : (
@@ -335,8 +336,7 @@ function ChallengeCard({
           <div className="hq-fill-accent h-full" style={{ width: `${width}%` }} />
         </div>
       )}
-      <p className="mt-2 text-sm text-[var(--color-text-muted)]">{timeLine(challenge, today)}</p>
-      <Guidance challenge={challenge} score={score} today={today} />
+      <Guidance challenge={challenge} score={score} today={today} showTime />
       <button type="button" className="mt-3 min-h-11 rounded-full px-3 text-sm text-white hover:bg-white/5" onClick={onOpen}>
         Details
       </button>
@@ -348,33 +348,101 @@ function Guidance({
   challenge,
   score,
   today,
+  showTime = false,
 }: {
   challenge: PersonalChallenge;
   score: PersonalChallengeScore;
   today: string;
+  showTime?: boolean;
 }) {
   const pace = personalChallengePace(challenge, score.progress, today);
   const remaining = Math.max(0, challenge.target - score.progress);
+  const showRemaining = remaining > 0 && score.status === "active" && challenge.kind !== "consistency" && challenge.kind !== "streak";
+  const showPace = Boolean(pace) && score.status === "active";
+  const when = timeFact(challenge, today);
+  const paceCopy = pace ? splitPace(pace) : null;
+  const counted = challenge.kind === "consistency" && score.eligible !== null
+    ? `${score.contributions.length} of ${score.eligible} eligible occurrences completed. Target ${challenge.target}%.${score.eligible < 5 ? " More eligible days are needed before this can succeed." : ""}`
+    : challenge.kind === "streak"
+      ? `Best run ${score.progress} of ${challenge.target}. Current run ${score.currentRun ?? 0}. Rest days stay out of the run.`
+      : null;
+
   return (
-    <div className="mt-1 grid gap-1 text-sm text-[var(--color-text-muted)]">
-      {score.notices.map((notice) => (
-        <p key={notice}>{notice}</p>
-      ))}
-      {challenge.kind === "consistency" && score.eligible !== null ? (
-        <p>
-          {score.contributions.length} of {score.eligible} eligible occurrences completed. Target {challenge.target}%.
-          {score.eligible < 5 ? " More eligible days are needed before this can succeed." : ""}
-        </p>
+    <div className="mt-3 grid gap-3">
+      {showTime || showRemaining ? (
+        <div className={showTime && showRemaining ? "grid grid-cols-2 gap-2" : "grid gap-2"}>
+          {showTime ? <Fact label={when.label} value={when.value} /> : null}
+          {showRemaining ? (
+            <Fact label="Remaining" value={formatPersonalAmount(challenge.kind, remaining, challenge.unit)} />
+          ) : null}
+        </div>
       ) : null}
-      {challenge.kind === "streak" ? (
-        <p>Best run {score.progress} of {challenge.target}. Current run {score.currentRun ?? 0}. Rest days stay out of the run.</p>
+      {score.notices.length ? (
+        <div className="rounded-[0.75rem] border border-amber-300/30 px-3 py-2 text-sm text-amber-100" role="status">
+          {score.notices.map((notice) => (
+            <p key={notice}>{notice}</p>
+          ))}
+        </div>
       ) : null}
-      {remaining > 0 && score.status === "active" && challenge.kind !== "consistency" && challenge.kind !== "streak" ? (
-        <p>{formatPersonalAmount(challenge.kind, remaining, challenge.unit)} remaining.</p>
+      {counted ? (
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.14em] text-[var(--color-text-muted)]">How this is counted</p>
+          <p className="mt-1 text-sm leading-5 text-[var(--color-text-muted)]">{counted}</p>
+        </div>
       ) : null}
-      {pace && score.status === "active" ? <p>{pace}</p> : null}
+      {showPace && paceCopy ? (
+        <div className="rounded-[0.75rem] border border-[color-mix(in_srgb,var(--color-cyan)_28%,transparent)] bg-[color-mix(in_srgb,var(--color-cyan)_8%,transparent)] px-3 py-2">
+          <p className="text-[11px] uppercase tracking-[0.14em] text-[var(--color-cyan)]">Suggested pace</p>
+          <p className="mt-1 text-sm text-white">{paceCopy.rate}</p>
+          {paceCopy.note ? <p className="mt-1 text-[12px] leading-4 text-[var(--color-text-muted)]">{paceCopy.note}</p> : null}
+        </div>
+      ) : null}
     </div>
   );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0 rounded-[0.75rem] border border-white/10 bg-black/15 px-3 py-2">
+      <p className="text-[11px] uppercase tracking-[0.14em] text-[var(--color-text-muted)]">{label}</p>
+      <p className="mt-1 break-words text-sm font-semibold text-white">{value}</p>
+    </div>
+  );
+}
+
+function statusClass(status: PersonalChallengeScore["status"]) {
+  if (status === "reached" || status === "completed") {
+    return "hq-status-ready shrink-0";
+  }
+  if (status === "expired" || status === "cancelled") {
+    return "hq-status-locked shrink-0";
+  }
+  if (status === "scheduled") {
+    return "shrink-0 rounded-full border border-white/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]";
+  }
+  return "hq-chip-accent shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide";
+}
+
+function timeFact(challenge: PersonalChallenge, today: string) {
+  const line = timeLine(challenge, today);
+  if (today < challenge.startDate) {
+    return { label: "Starts", value: line.replace(/^Starts /, "") };
+  }
+  if (today > challenge.endDate) {
+    return { label: "Dates", value: line };
+  }
+  if (today === challenge.endDate) {
+    return { label: "Ends", value: "Today" };
+  }
+  return { label: "Time left", value: line };
+}
+
+function splitPace(pace: string) {
+  const note = "This does not change the habit target.";
+  if (pace.endsWith(note)) {
+    return { rate: pace.slice(0, -note.length).trim(), note };
+  }
+  return { rate: pace, note: null };
 }
 
 function ChallengeDetail({
@@ -537,7 +605,7 @@ function HistoryList({
 function ChallengeMark({ kind }: { kind: PersonalChallengeKind }) {
   const label = kind === "streak" ? "Streak" : kind === "consistency" ? "Consistency" : kind === "duration" ? "Time" : kind === "group" ? "Group" : "Goal";
   return (
-    <span aria-hidden className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 text-[10px] uppercase tracking-wide text-cyan-100">
+    <span aria-hidden className="hq-text-accent mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 text-[10px] uppercase tracking-wide">
       {label.slice(0, 4)}
     </span>
   );

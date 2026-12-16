@@ -26,7 +26,7 @@ export function StreakFreezeCard() {
   const protectedDay = latestProtectedDay(shieldDates, lastFreezeUsedDate);
 
   return (
-    <GlassCard className="rounded-[1.75rem] p-4 md:rounded-[2rem] md:p-6">
+    <GlassCard className="rounded-[0.9rem] sm:rounded-[1.15rem] p-4 md:rounded-[0.9rem] md:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">

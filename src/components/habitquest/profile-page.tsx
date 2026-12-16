@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { AvatarWithFrame } from "~/components/habitquest/cosmetic-art";
 import { ContributionGraph } from "~/components/habitquest/contribution-graph";
 import { GlassCard } from "~/components/habitquest/glass-card";
+import { PageHeader } from "~/components/habitquest/page-header";
 import { PetCard } from "~/components/habitquest/pet-card";
 import { StreakFlame } from "~/components/habitquest/streak-flame";
 import { useDialogA11y } from "~/hooks/use-dialog-a11y";
@@ -54,8 +55,8 @@ export function ProfilePage() {
 
   if (!hydrated) {
     return (
-      <div className="grid min-w-0 gap-4 pt-4 md:gap-6 md:pt-6">
-        <div className="glass-panel h-48 animate-pulse rounded-[2rem]" />
+      <div className="grid min-w-0 gap-3 pt-1 md:gap-5 md:pt-3">
+        <div className="glass-panel h-48 animate-pulse rounded-[0.9rem]" />
       </div>
     );
   }
@@ -93,32 +94,22 @@ export function ProfilePage() {
   }
 
   return (
-    <div className="grid min-w-0 gap-4 pt-4 md:gap-6 md:pt-6">
-      <GlassCard className="overflow-hidden rounded-[1.75rem] p-4 md:rounded-[2rem] md:p-8">
-        <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
-          {hero.eyebrow}
-        </p>
-        <h1 className="section-title mt-2 text-2xl text-white sm:text-4xl md:text-5xl">
-          {hero.title}
-        </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--color-text-muted)] md:text-base">
-          {hero.support}
-        </p>
-      </GlassCard>
+    <div className="grid min-w-0 gap-3 pt-1 md:gap-5 md:pt-3">
+      <PageHeader eyebrow={hero.eyebrow} title={hero.title} support={hero.support} />
 
-      <GlassCard className="rounded-[1.75rem] p-4 md:rounded-[2rem] md:p-8">
+      <GlassCard>
         <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
           <div className="relative shrink-0">
             <AvatarWithFrame
               avatar={profile.avatar}
               frame={profile.frame}
-              className="h-24 w-24 border border-white/10 shadow-[0_0_36px_rgba(77,216,255,0.16)] sm:h-28 sm:w-28"
+              className="h-24 w-24 border border-[var(--color-border)] sm:h-28 sm:w-28"
             />
             <Link
               href="/inventory"
               aria-label="Inventory"
               title="Inventory"
-              className="absolute -bottom-1 -right-1 flex h-10 w-10 items-center justify-center rounded-full border border-cyan-300/40 bg-[#041018] text-cyan-100 shadow-[0_8px_20px_rgba(4,16,24,0.55)] transition hover:border-cyan-200 hover:text-white"
+              className="absolute -bottom-1 -right-1 flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] transition hover:border-[var(--color-cyan)] hover:text-white"
             >
               <GearIcon />
             </Link>
@@ -134,7 +125,7 @@ export function ProfilePage() {
             </p>
             {authUser?.uid ? (
               <div className="mt-1 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                <p className="font-mono text-sm tracking-[0.14em] text-cyan-100">
+                <p className="hq-text-accent font-mono text-sm tracking-[0.14em]">
                   UID {formatUid(authUser.uid)}
                 </p>
                 <button
@@ -178,7 +169,7 @@ export function ProfilePage() {
             }}
             maxLength={32}
             placeholder="Adventurer"
-            className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition focus:border-cyan-300/50"
+            className="hq-field"
           />
         </label>
 
@@ -208,7 +199,7 @@ export function ProfilePage() {
             <button
               type="button"
               onClick={() => exitGuestPlay("keep")}
-              className="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-4 py-2 text-sm text-cyan-100 transition hover:border-cyan-300/50"
+              className="hq-chip-accent min-h-11 rounded-full border px-4 py-2 text-sm"
             >
               Create account to keep progress
             </button>
@@ -246,7 +237,7 @@ export function HonorMedal({
   return (
     <GlassCard
       className={cn(
-        "relative overflow-hidden rounded-[1.75rem] p-5 md:p-6",
+        "relative overflow-hidden rounded-[0.9rem] sm:rounded-[1.15rem] p-5 md:p-6",
         gold
           ? "border-amber-300/25"
           : "border-rose-300/20",
@@ -356,7 +347,7 @@ function ChangePasswordPanel({ onClose }: { onClose: () => void }) {
         aria-labelledby="change-password-title"
         tabIndex={-1}
         onSubmit={onSubmit}
-        className="glass-panel w-full max-w-md rounded-t-[1.5rem] border border-white/10 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none sm:rounded-[1.75rem] sm:p-6"
+        className="glass-panel w-full max-w-md rounded-t-[1.5rem] border border-white/10 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none sm:rounded-[0.9rem] sm:rounded-[1.15rem] sm:p-6"
         initial={{ y: 16, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 12, opacity: 0 }}
@@ -372,7 +363,7 @@ function ChangePasswordPanel({ onClose }: { onClose: () => void }) {
             autoComplete="current-password"
             value={currentPassword}
             onChange={(event) => setCurrentPassword(event.target.value)}
-            className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition focus:border-cyan-300/50"
+            className="hq-field"
           />
         </label>
         <label className="mt-4 grid gap-2">
@@ -382,7 +373,7 @@ function ChangePasswordPanel({ onClose }: { onClose: () => void }) {
             autoComplete="new-password"
             value={nextPassword}
             onChange={(event) => setNextPassword(event.target.value)}
-            className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition focus:border-cyan-300/50"
+            className="hq-field"
           />
         </label>
         <label className="mt-4 grid gap-2">
@@ -392,7 +383,7 @@ function ChangePasswordPanel({ onClose }: { onClose: () => void }) {
             autoComplete="new-password"
             value={confirmPassword}
             onChange={(event) => setConfirmPassword(event.target.value)}
-            className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition focus:border-cyan-300/50"
+            className="hq-field"
           />
         </label>
         {error ? <p className="mt-3 text-sm text-rose-200">{error}</p> : null}

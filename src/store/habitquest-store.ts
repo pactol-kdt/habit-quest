@@ -20,6 +20,7 @@ import {
   unequipShopItemRequest,
   uncompleteHabitRequest,
   progressHabitRequest,
+  finishTargetRequest,
   upgradeHabitRequest,
   timerHabitRequest,
   listPersonalChallengesRequest,
@@ -50,6 +51,7 @@ import {
 } from "~/lib/habitquest/habit-crud-mutations";
 import {
   applyCompleteHabitForToday,
+  applyFinishTarget,
   applyUncompleteHabitForToday,
   mergeHabitCompletionIntoState,
   mergeHabitCompletionsIntoState,
@@ -170,6 +172,7 @@ type HabitQuestStore = HabitQuestData & {
     },
   ) => { ok: true } | { ok: false; error: string; needsConfirm?: "downgrade" | "remove" };
   upgradeTodayFinish: (habitId: string) => { ok: true } | { ok: false; error: string };
+  finishTodayTarget: (habitId: string) => { ok: true } | { ok: false; error: string };
   createPersonalChallenge: (
     draft: PersonalChallengeDraft,
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
@@ -1749,6 +1752,93 @@ export const useHabitQuestStore = create<HabitQuestStore>((set, get) => ({
       set,
       get,
     );
+    return { ok: true };
+  },
+  finishTodayTarget: (habitId) => {
+    const state = get();
+    if (state.pendingHabitIds.includes(habitId)) {
+      return { ok: false, error: "That habit is still saving." };
+    }
+    const today = getTodayDateKey();
+    const snapshot = projectData(state);
+    const current = snapshot.dayProgress?.find((entry) => entry.habitId === habitId && entry.date === today);
+    const operationId = nextOperationId(current?.operationIds, createId("op"));
+    const mutation = applyFinishTarget(snapshot, habitId, today, {
+      operationId,
+      expectedRevision: current?.revision,
+    });
+    if (!mutation.ok) {
+      return { ok: false, error: mutation.error };
+    }
+    const seq = nextHabitMutationSeq(habitId);
+    const optimisticResolution = resolveGameState(mutation.data);
+    const optimisticPersisted = persistLocalOnly(optimisticResolution.data);
+    set((currentState) => ({
+      ...mergeTransientState(currentState, {
+        ...optimisticResolution,
+        data: optimisticPersisted,
+        floatingRewards: currencyFloats(snapshot, optimisticPersisted),
+        celebrations: summarizeCelebrations([
+          ...liveBeats(snapshot, optimisticPersisted),
+          ...optimisticResolution.celebrations,
+        ]),
+      }),
+      ...(get().authUser ? withHabitPending(currentState, habitId, "complete") : {}),
+    }));
+    if (!get().authUser) {
+      return { ok: true };
+    }
+    void finishTargetRequest(habitId, {
+      dateKey: today,
+      operationId,
+      expectedRevision: current?.revision,
+    })
+      .then((result) => {
+        if (!isCurrentHabitMutation(habitId, seq)) {
+          return;
+        }
+        if (result.status !== "ok" || !result.completion) {
+          const restored = persistLocalOnly(snapshot);
+          set((currentState) => ({
+            ...currentState,
+            ...restored,
+            ...withoutHabitPending(currentState, habitId),
+            ...pushWarningState(
+              currentState,
+              "Finish was not saved",
+              result.status === "unauthenticated"
+                ? "Sign in again to sync this change."
+                : result.status === "error"
+                  ? result.error
+                  : "Finish was not saved.",
+            ),
+          }));
+          return;
+        }
+        const progressed = persistLocalOnly(mergeAuthoritativeProgress(projectData(get()), {
+          status: "ok",
+          dayProgress: result.dayProgress ?? [],
+          activeTimer: result.activeTimer ?? null,
+        }));
+        set((currentState) => ({ ...currentState, ...progressed }));
+        applyHabitCompleteSuccess(habitId, result);
+      })
+      .catch((error) => {
+        if (!isCurrentHabitMutation(habitId, seq)) {
+          return;
+        }
+        const restored = persistLocalOnly(snapshot);
+        set((currentState) => ({
+          ...currentState,
+          ...restored,
+          ...withoutHabitPending(currentState, habitId),
+          ...pushWarningState(
+            currentState,
+            "Finish was not saved",
+            error instanceof Error ? error.message : "Network error while finishing.",
+          ),
+        }));
+      });
     return { ok: true };
   },
   createPersonalChallenge: async (draft) => {

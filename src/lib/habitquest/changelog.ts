@@ -17,6 +17,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.21.2",
+    date: "December 16, 2026",
+    title: "Overall look and daily tracking",
+    changes: [
+      "Pages share one quieter layout. Goals is its own place for personal challenges, and official weekly and season rewards stay on Rewards.",
+      "Habits is the roster: schedule, tracking, mastery, and edit. Finish today's habits on Today.",
+      "A count or amount habit still shows one quick add and Finish. Adjust is in the habit menu, next to Details, and it opens in a dialog. Timers and Undo finish work as before.",
+      "Finish records only what is still missing. Reaching the number by itself still does not finish the habit.",
+      "On a phone, the header shows your character, level, coins, and Shop. The bottom bar is Today, Habits, Goals, Rewards, and You.",
+      "Locked, ready, and claimed rewards say so in words, not only by color.",
+      "Save progress stays available for a guest. Friends still need an account.",
+    ],
+  },
+  {
     version: "0.21.1",
     date: "December 15, 2026",
     title: "Personal challenge experience",

@@ -348,9 +348,10 @@ export function FriendsPanel() {
 
   if (!authUser) {
     return (
-      <GlassCard className="overflow-hidden rounded-[1.75rem]">
-        <p className="rounded-3xl border border-rose-300/20 bg-rose-300/10 px-4 py-3 text-sm text-rose-100">
-          Friends are account-only. Open Profile to create an account or sign in.
+      <GlassCard>
+        <h2 className="text-xl font-semibold text-white">Friends stay with an account</h2>
+        <p className="mt-2 rounded-2xl border border-rose-300/20 bg-rose-300/10 px-4 py-3 text-sm text-rose-100">
+          Friends need an account. Use Save progress, or create one from your profile.
         </p>
       </GlassCard>
     );
@@ -360,8 +361,8 @@ export function FriendsPanel() {
   const outgoing = requests.filter((request) => request.direction === "outgoing");
 
   return (
-    <div className="grid gap-4">
-      <GlassCard className="overflow-hidden rounded-[1.75rem]">
+    <div className="grid min-w-0 gap-3">
+      <GlassCard className="overflow-hidden rounded-[0.9rem] sm:rounded-[1.15rem]">
         <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">Add a friend</p>
         <form onSubmit={onSearch} className="mt-4 flex items-center gap-2">
           <input
@@ -372,7 +373,7 @@ export function FriendsPanel() {
             }}
             placeholder="Username or UID"
             maxLength={32}
-            className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 outline-none transition focus:border-cyan-300/50"
+            className="hq-field min-w-0 flex-1"
           />
           <button
             type="submit"
@@ -465,11 +466,11 @@ export function FriendsPanel() {
           </div>
         ) : null}
         {error ? <p className="mt-3 text-sm text-rose-200">{error}</p> : null}
-        {notice ? <p className="mt-3 text-sm text-cyan-100">{notice}</p> : null}
+        {notice ? <p className="mt-3 text-sm text-[var(--color-text)]">{notice}</p> : null}
       </GlassCard>
 
       {incoming.length > 0 ? (
-        <GlassCard className="overflow-hidden rounded-[1.75rem]">
+        <GlassCard className="overflow-hidden rounded-[0.9rem] sm:rounded-[1.15rem]">
           <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
             Requests
           </p>
@@ -523,7 +524,7 @@ export function FriendsPanel() {
         </GlassCard>
       ) : null}
 
-      <GlassCard className="overflow-hidden rounded-[1.75rem]">
+      <GlassCard className="overflow-hidden rounded-[0.9rem] sm:rounded-[1.15rem]">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">Friends</p>
@@ -840,7 +841,7 @@ function ActivityDialogPanel({
         aria-modal="true"
         aria-labelledby="activity-dialog-title"
         tabIndex={-1}
-        className="glass-panel flex max-h-[85vh] w-full max-w-md flex-col rounded-t-[1.5rem] border border-white/10 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none sm:rounded-[1.75rem] sm:p-6"
+        className="glass-panel flex max-h-[85vh] w-full max-w-md flex-col rounded-t-[1.5rem] border border-white/10 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none sm:rounded-[0.9rem] sm:rounded-[1.15rem] sm:p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center gap-3">

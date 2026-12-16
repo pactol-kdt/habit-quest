@@ -1,4 +1,6 @@
+/** Daily measured progress. Finish-target lives on the sibling finish route. */
 import { recordMeasuredProgress } from "~/lib/v1/tracking";
+
 import { readTimeZone } from "@habitquest/shared";
 import {
   asNonEmptyString,

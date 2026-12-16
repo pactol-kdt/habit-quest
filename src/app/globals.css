@@ -1,19 +1,24 @@
 @import "tailwindcss";
 
 :root {
-  --color-bg: #07111f;
-  --color-bg-muted: #0d1729;
-  --color-panel: rgba(10, 20, 38, 0.72);
-  --color-panel-strong: rgba(10, 20, 38, 0.88);
-  --color-border: rgba(148, 163, 184, 0.14);
-  --color-text: #e6edf7;
-  --color-text-muted: #94a3b8;
+  --color-bg: #11131d;
+  --color-bg-muted: #1d202d;
+  --color-panel: #1d202d;
+  --color-panel-strong: #232635;
+  --color-border: #303344;
+  --color-text: #e8eaf2;
+  --color-text-muted: #a4abc0;
   --color-gold: #f5c15d;
-  --color-cyan: #4dd8ff;
-  --color-pink: #f972b6;
-  --color-green: #5ef2b3;
-  --shadow-glow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 22px 60px rgba(3, 8, 20, 0.55);
-  --hq-accent-ink: #041018;
+  --color-cyan: #a78bfa;
+  --color-pink: #f472b6;
+  --color-green: #86efac;
+  --color-accent: #a78bfa;
+  --color-success: #86efac;
+  --shadow-glow: 0 0 0 1px rgba(255, 255, 255, 0.03), 0 16px 40px rgba(6, 8, 16, 0.35);
+  --hq-accent-ink: #16121f;
+  --hq-radius-card: 0.9rem;
+  --hq-radius-control: 0.85rem;
+  --hq-touch: 2.75rem;
   --scrollbar-size: 10px;
   --scrollbar-track: color-mix(in srgb, var(--color-bg-muted) 88%, transparent);
   --scrollbar-thumb: color-mix(in srgb, var(--color-cyan) 42%, var(--color-bg-muted));
@@ -33,6 +38,7 @@
 html {
   scroll-behavior: smooth;
   overflow-x: clip;
+  scroll-padding-bottom: calc(6.75rem + env(safe-area-inset-bottom));
   -webkit-text-size-adjust: 100%;
 }
 
@@ -43,25 +49,15 @@ body {
   background:
     radial-gradient(
       circle at top left,
-      color-mix(in srgb, var(--color-cyan) 28%, transparent),
-      transparent 32%
-    ),
-    radial-gradient(
-      circle at 82% 18%,
-      color-mix(in srgb, var(--color-pink) 22%, transparent),
+      color-mix(in srgb, var(--color-cyan) 10%, transparent),
       transparent 28%
     ),
     radial-gradient(
-      circle at bottom right,
-      color-mix(in srgb, var(--color-gold) 20%, transparent),
-      transparent 30%
+      circle at 88% 0%,
+      color-mix(in srgb, var(--color-gold) 8%, transparent),
+      transparent 24%
     ),
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--color-bg) 55%, #000) 0%,
-      var(--color-bg) 42%,
-      var(--color-bg-muted) 100%
-    );
+    var(--color-bg);
   background-attachment: fixed;
   color: var(--color-text);
   font-family: var(--font-body), sans-serif;
@@ -75,6 +71,11 @@ input,
 textarea,
 select {
   touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-cyan);
+  outline-offset: 2px;
 }
 
 .skip-link {
@@ -141,31 +142,9 @@ select {
   display: none;
 }
 
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
-  background-size: 120px 120px;
-  mask-image: radial-gradient(circle at center, black, transparent 80%);
-}
-
+body::before,
 body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--color-cyan) 8%, transparent),
-    transparent 28%,
-    color-mix(in srgb, var(--color-pink) 6%, transparent) 100%
-  );
-  opacity: 0.9;
-  transition: background 0.35s ease;
+  content: none;
 }
 
 ::selection {
@@ -174,14 +153,9 @@ body::after {
 }
 
 .glass-panel {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--color-bg-muted) 78%, white 6%),
-    color-mix(in srgb, var(--color-bg) 86%, black)
-  );
-  border: 1px solid color-mix(in srgb, var(--color-cyan) 12%, var(--color-border));
-  box-shadow: var(--shadow-glow);
-  backdrop-filter: blur(18px);
+  background: var(--color-bg-muted);
+  border: 1px solid var(--color-border);
+  box-shadow: none;
 }
 
 .panel-highlight {
@@ -190,23 +164,12 @@ body::after {
 }
 
 .panel-highlight::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    120deg,
-    transparent 25%,
-    color-mix(in srgb, var(--color-cyan) 14%, transparent),
-    transparent 75%
-  );
-  transform: translateX(-120%);
-  animation: shimmer 10s linear infinite;
-  pointer-events: none;
+  content: none;
 }
 
 .section-title {
   font-family: var(--font-display), serif;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
 }
 
 .chart-tooltip {
@@ -218,28 +181,103 @@ body::after {
 
 /* Theme-aware primary CTA / fill accents */
 .hq-btn-accent {
-  background: linear-gradient(
-    90deg,
-    var(--color-cyan),
-    color-mix(in srgb, var(--color-cyan) 55%, var(--color-gold)),
-    var(--color-gold)
-  );
+  min-height: var(--hq-touch);
+  background: var(--color-cyan);
   color: var(--hq-accent-ink);
-  box-shadow: 0 0 24px color-mix(in srgb, var(--color-cyan) 28%, transparent);
+  box-shadow: none;
+}
+
+.hq-btn-quiet {
+  min-height: var(--hq-touch);
+  border: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-bg) 70%, var(--color-bg-muted));
+  color: var(--color-text);
+}
+
+.hq-btn-secondary {
+  border: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-bg-muted) 70%, white 4%);
+  color: var(--color-text);
 }
 
 .hq-fill-accent {
-  background: linear-gradient(
-    90deg,
-    var(--color-cyan),
-    color-mix(in srgb, var(--color-cyan) 50%, var(--color-gold)),
-    var(--color-gold)
-  );
-  box-shadow: 0 0 20px color-mix(in srgb, var(--color-cyan) 35%, transparent);
+  background: var(--color-cyan);
+  box-shadow: none;
+}
+
+.hq-field {
+  min-height: var(--hq-touch);
+  width: 100%;
+  border-radius: 1rem;
+  border: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-bg) 55%, var(--color-bg-muted));
+  color: var(--color-text);
+  padding: 0.7rem 1rem;
+  outline: none;
+}
+
+.hq-field:focus {
+  border-color: color-mix(in srgb, var(--color-cyan) 70%, var(--color-border));
+}
+
+.hq-tab {
+  min-height: var(--hq-touch);
+  border-radius: 999px;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.hq-tab[aria-current="page"],
+.hq-tab[aria-pressed="true"],
+.hq-tab-active {
+  background: color-mix(in srgb, var(--color-cyan) 16%, transparent);
+  color: white;
+}
+
+.hq-status-locked,
+.hq-status-ready,
+.hq-status-done {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.hq-status-locked {
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.hq-status-ready {
+  color: #ddd6fe;
+  background: color-mix(in srgb, var(--color-cyan) 16%, transparent);
+}
+
+.hq-status-done {
+  color: #bbf7d0;
+  background: color-mix(in srgb, var(--color-success) 14%, transparent);
 }
 
 .hq-text-accent {
   color: var(--color-cyan);
+}
+
+.hq-selected {
+  border-color: color-mix(in srgb, var(--color-cyan) 60%, transparent);
+  background: color-mix(in srgb, var(--color-cyan) 14%, transparent);
+  color: white;
+}
+
+.hq-card-next {
+  border-color: color-mix(in srgb, var(--color-cyan) 40%, var(--color-border));
+  background: color-mix(in srgb, var(--color-cyan) 8%, var(--color-bg-muted));
+}
+
+.hq-next-mark {
+  background: var(--color-cyan);
 }
 
 .hq-chip-accent {

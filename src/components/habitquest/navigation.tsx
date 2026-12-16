@@ -11,7 +11,7 @@ import { CoinIcon } from "~/components/habitquest/icons/coin-icon";
 import { PulseOnChange } from "~/components/habitquest/pulse-on-change";
 import { StreakFlame } from "~/components/habitquest/streak-flame";
 import { cn } from "~/lib/ui/cn";
-import { formatNumber, getProfileDisplay } from "~/lib/habitquest/utils";
+import { formatNumber, getLevelState, getProfileDisplay } from "~/lib/habitquest/utils";
 import { getStreakFireTier } from "~/lib/habitquest/streak-fire-tier";
 import { useEffectiveProgress } from "~/hooks/use-effective-progress";
 import { useClaimableRewards } from "~/hooks/use-claimable-rewards";
@@ -30,14 +30,16 @@ type NavLink = {
 const primaryNav: NavLink[] = [
   { href: "/", label: "Today" },
   { href: "/habits", label: "Habits" },
-  { href: "/week", label: "Rewards", activeHrefs: ["/week", "/season", "/personal"] },
-  { href: "/friends", label: "Friends" },
+  { href: "/personal", label: "Goals" },
+  { href: "/week", label: "Rewards", activeHrefs: ["/week", "/season"] },
   { href: "/shop", label: "Shop" },
 ];
 
 const youNav: NavLink[] = [
   { href: "/profile", label: "Profile" },
+  { href: "/inventory", label: "Inventory" },
   { href: "/achievements", label: "Achievements" },
+  { href: "/friends", label: "Friends" },
   { href: "/leaderboard", label: "Streak board" },
   { href: "/guides", label: "Guides" },
   { href: "/changelog", label: "What's new" },
@@ -56,7 +58,7 @@ function navLinkClass(active: boolean) {
 
 function navButtonClass(active: boolean, open: boolean) {
   return cn(
-    "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-sm transition md:px-4",
+    "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-2 text-sm transition",
     active || open
       ? "bg-white/10 text-white"
       : "text-[var(--color-text-muted)] hover:bg-white/5 hover:text-white",
@@ -86,7 +88,9 @@ function NavMenu({
 }: NavMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const visibleItems = items.filter((item) => !item.adminOnly || isAdmin);
-  const active = visibleItems.some((item) => item.href === pathname);
+  const active = visibleItems.some(
+    (item) => pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`)),
+  );
 
   useEffect(() => {
     if (!open) {
@@ -125,6 +129,7 @@ function NavMenu({
         {label}
         {badgeCount > 0 ? (
           <span className="rounded-full bg-amber-300/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-100">
+            <span className="sr-only">{badgeCount} waiting </span>
             {badgeCount > 9 ? "9+" : badgeCount}
           </span>
         ) : null}
@@ -151,12 +156,13 @@ function NavMenu({
               prefetch={false}
               role="menuitem"
               onClick={onClose}
-              className={navLinkClass(pathname === item.href)}
+              aria-current={pathname === item.href || pathname.startsWith(`${item.href}/`) ? "page" : undefined}
+              className={navLinkClass(pathname === item.href || pathname.startsWith(`${item.href}/`))}
             >
               <span className="flex items-center justify-between gap-3">
                 <span>{item.label}</span>
                 {item.note ? (
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-cyan-200">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-cyan)]">
                     {item.note}
                   </span>
                 ) : null}
@@ -186,9 +192,18 @@ export function Navigation() {
   const displayName = settings.displayName.trim() || profile.title?.name || "Unranked Adventurer";
   const isAdmin = authUser?.role === "admin";
   const changelogUnseen = useChangelogUnseen();
-  const youItems = youNav.map((item) =>
-    item.href === "/changelog" && changelogUnseen ? { ...item, note: "New" } : item,
-  );
+  const youItems = youNav.map((item) => {
+    if (item.href === "/changelog" && changelogUnseen) {
+      return { ...item, note: "New" };
+    }
+    if (item.href === "/friends" && incomingFriendRequests > 0) {
+      return { ...item, note: incomingFriendRequests > 9 ? "9+" : String(incomingFriendRequests) };
+    }
+    return item;
+  });
+  const youBadge = incomingFriendRequests + (changelogUnseen ? 1 : 0);
+  const levelState = getLevelState(userProgress.totalExp);
+  const expWidth = `${Math.max(levelState.progressPercent, hydrated ? 4 : 0)}%`;
 
   const [menuPath, setMenuPath] = useState(pathname);
   if (pathname !== menuPath) {
@@ -197,10 +212,72 @@ export function Navigation() {
   }
 
   return (
-    <header className="sticky top-0 z-40 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-3 md:px-6 md:pt-4">
-      <GlassCard className="mx-auto max-w-7xl rounded-[1.35rem] px-2.5 py-2 sm:rounded-[1.75rem] sm:px-3 sm:py-3 md:rounded-[2rem] md:px-5 md:py-4">
+    <>
+    <header className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-bg)_92%,transparent)] px-4 pb-2.5 pt-[max(0.55rem,env(safe-area-inset-top))] backdrop-blur-md lg:hidden">
+      <div className="mx-auto flex max-w-6xl items-center gap-2.5">
+        <Link
+          href="/profile"
+          prefetch={false}
+          aria-label={`Open profile for ${displayName}`}
+          title="Open profile"
+          className="flex h-11 w-11 shrink-0 items-center justify-center"
+        >
+          <AvatarWithFrame
+            avatar={profile.avatar}
+            frame={profile.frame}
+            className="h-10 w-10 border border-white/10"
+          />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-semibold leading-5 text-white">{displayName}</p>
+          <p className="text-[12px] leading-4 text-[var(--color-text-muted)]">
+            Level {hydrated ? userProgress.level : "…"}
+          </p>
+        </div>
+        {!authUser ? (
+          <button
+            type="button"
+            onClick={() => exitGuestPlay("keep")}
+            className="min-h-11 shrink-0 rounded-[0.7rem] border border-[var(--color-border)] bg-white/5 px-2.5 text-[12px] text-white"
+            aria-label="Save progress"
+            title="Create an account to keep this device's progress"
+          >
+            Save
+          </button>
+        ) : null}
+        <Link
+          href="/shop"
+          prefetch={false}
+          aria-label="Open shop"
+          title="Open shop"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[0.7rem] px-1 text-[13px] text-[var(--color-gold)]"
+        >
+          <PulseOnChange value={hydrated ? spendableCoins : -1} className="gap-1">
+            <CoinIcon size={15} title="Coins" />
+            <span className="tabular-nums font-semibold">
+              {hydrated ? formatNumber(spendableCoins) : "..."}
+            </span>
+          </PulseOnChange>
+          <span className="flex h-9 w-9 items-center justify-center rounded-[0.65rem] border border-white/10 text-[var(--color-text-muted)]">
+            <ShopBagIcon />
+          </span>
+        </Link>
+      </div>
+      <div
+        className="mx-auto mt-2 h-1.5 max-w-6xl overflow-hidden rounded-full bg-white/20"
+        role="progressbar"
+        aria-label={`Level ${userProgress.level} progress`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={hydrated ? Math.round(levelState.progressPercent) : 0}
+      >
+        <div className="hq-fill-accent h-full rounded-full" style={{ width: expWidth }} />
+      </div>
+    </header>
+    <header className="sticky top-0 z-40 hidden px-3 pt-3 md:px-6 lg:block">
+      <GlassCard className="mx-auto max-w-6xl rounded-[1.15rem] px-2.5 py-2 sm:px-3 sm:py-2.5 md:px-4">
         <div className="flex flex-row items-center justify-between gap-2 sm:gap-3">
-          <div className="flex min-w-0 items-center gap-2 lg:gap-6">
+          <div className="flex min-w-0 items-center gap-2 lg:gap-3">
             <Link
               href="/"
               prefetch={false}
@@ -228,7 +305,7 @@ export function Navigation() {
                 {hydrated ? ` ${currentStreak === 1 ? "day" : "days"} streak` : " streak"}
               </span>
             </motion.div>
-            <nav className="hidden items-center gap-2 lg:flex">
+            <nav className="hidden min-w-0 items-center gap-1 lg:flex">
               {primaryNav.map((item) => {
                 const active = item.activeHrefs
                   ? item.activeHrefs.includes(pathname)
@@ -242,23 +319,20 @@ export function Navigation() {
                     c.kind === "quest" ||
                     (c.kind === "challenge" && c.href.startsWith("/season")),
                 ).length;
-                const badge =
-                  item.href === "/week"
-                    ? weekClaims + seasonClaims
-                    : item.href === "/friends"
-                      ? incomingFriendRequests
-                      : 0;
+                const badge = item.href === "/week" ? weekClaims + seasonClaims : 0;
 
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     prefetch={false}
-                    className={navButtonClass(active, false)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(navButtonClass(active, false), "min-h-11")}
                   >
                     {item.label}
                     {badge > 0 ? (
                       <span className="ml-1.5 rounded-full bg-amber-300/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-100">
+                        <span className="sr-only">{badge} ready to claim </span>
                         {badge > 9 ? "9+" : badge}
                       </span>
                     ) : null}
@@ -272,6 +346,7 @@ export function Navigation() {
                 pathname={pathname}
                 isAdmin={isAdmin}
                 open={openMenu === "you"}
+                badgeCount={youBadge}
                 onToggle={() =>
                   setOpenMenu((current) => (current === "you" ? null : "you"))
                 }
@@ -285,11 +360,12 @@ export function Navigation() {
               <button
                 type="button"
                 onClick={() => exitGuestPlay("keep")}
-                className="min-h-10 shrink-0 rounded-full border border-cyan-300/30 bg-cyan-300/10 px-2.5 py-1.5 text-[11px] text-cyan-100 transition hover:border-cyan-300/50 sm:px-3 sm:text-xs"
+                className="min-h-11 shrink-0 rounded-full border border-[var(--color-border)] bg-white/5 px-2.5 py-1.5 text-[11px] text-white transition hover:border-white/25 sm:px-3 sm:text-xs"
+                aria-label="Save progress"
                 title="Create an account to keep this device's progress"
               >
-                <span className="sm:hidden">Keep</span>
-                <span className="hidden sm:inline">Create account to keep progress</span>
+                <span className="sm:hidden">Save</span>
+                <span className="hidden sm:inline">Save progress</span>
               </button>
             ) : null}
             <Link
@@ -318,7 +394,7 @@ export function Navigation() {
                 frame={profile.frame}
                 className="h-9 w-9 shrink-0 border border-white/10 sm:h-11 sm:w-11"
               />
-              <div className="min-w-0 flex-1 leading-tight pr-1.5 sm:pr-0">
+              <div className="hidden min-w-0 flex-1 leading-tight pr-1.5 xl:block">
                 <p className="truncate text-[10px] font-medium text-white sm:hidden">Profile</p>
                 <p className="hidden truncate text-sm font-medium text-white sm:block">
                   {displayName}
@@ -345,5 +421,15 @@ export function Navigation() {
         </div>
       </GlassCard>
     </header>
+    </>
+  );
+}
+
+function ShopBagIcon() {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M6 8h12l-1 11H7L6 8Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M9 8V7a3 3 0 0 1 6 0v1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
   );
 }

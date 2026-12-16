@@ -7,44 +7,33 @@ import { WeekPage } from "~/components/habitquest/week-page";
 import { cn } from "~/lib/ui/cn";
 
 export function RewardsPage({ tab }: { tab: "week" | "season" | "personal" }) {
+  if (tab === "personal") {
+    return (
+      <div className="grid min-w-0 gap-3 pt-1 md:gap-5 md:pt-2">
+        <PersonalChallengesPanel />
+      </div>
+    );
+  }
+
   return (
-    <div className="grid gap-4 pt-4 md:gap-6 md:pt-6">
-      <div className="flex gap-2">
+    <div className="grid min-w-0 gap-3 pt-1 md:gap-5 md:pt-2">
+      <div className="flex flex-wrap gap-2" role="navigation" aria-label="Rewards">
         <Link
           href="/week"
-          className={cn(
-            "rounded-full px-4 py-2 text-sm transition",
-            tab === "week"
-              ? "bg-white/10 text-white"
-              : "text-[var(--color-text-muted)] hover:bg-white/5 hover:text-white",
-          )}
+          aria-current={tab === "week" ? "page" : undefined}
+          className={cn("hq-tab", tab === "week" && "hq-tab-active")}
         >
           Week
         </Link>
         <Link
           href="/season"
-          className={cn(
-            "rounded-full px-4 py-2 text-sm transition",
-            tab === "season"
-              ? "bg-white/10 text-white"
-              : "text-[var(--color-text-muted)] hover:bg-white/5 hover:text-white",
-          )}
+          aria-current={tab === "season" ? "page" : undefined}
+          className={cn("hq-tab", tab === "season" && "hq-tab-active")}
         >
           Season
         </Link>
-        <Link
-          href="/personal"
-          className={cn(
-            "rounded-full px-4 py-2 text-sm transition",
-            tab === "personal"
-              ? "bg-white/10 text-white"
-              : "text-[var(--color-text-muted)] hover:bg-white/5 hover:text-white",
-          )}
-        >
-          Personal
-        </Link>
       </div>
-      {tab === "week" ? <WeekPage /> : tab === "season" ? <SeasonPassPage /> : <PersonalChallengesPanel />}
+      {tab === "week" ? <WeekPage /> : <SeasonPassPage />}
     </div>
   );
 }

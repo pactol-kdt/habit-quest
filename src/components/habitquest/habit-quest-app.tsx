@@ -173,9 +173,9 @@ export function HabitQuestApp() {
 
   if (!hydrated || !todayReward) {
     return (
-      <main className="grid gap-4 pt-4 md:gap-6 md:pt-6">
-        <div className="glass-panel h-40 animate-pulse rounded-[2rem]" />
-        <div className="glass-panel h-64 animate-pulse rounded-[2rem]" />
+      <main className="grid min-w-0 gap-3 pt-3 md:gap-6 md:pt-2">
+        <div className="glass-panel h-28 animate-pulse rounded-[0.9rem]" />
+        <div className="glass-panel h-48 animate-pulse rounded-[0.9rem]" />
       </main>
     );
   }
@@ -210,74 +210,93 @@ export function HabitQuestApp() {
         getWeeklyCompletionCapacity(habits) >= weeklyChallenge.target),
   );
 
+  const progressRatio = dueCount === 0 ? 0 : todayReward.completedCount / dueCount;
+
   return (
-    <main className="grid gap-4 pt-4 md:gap-6 md:pt-6">
+    <main className="grid min-w-0 gap-3 pt-1 md:gap-5 md:pt-2">
       <motion.div
-        className="grid gap-4 md:gap-6"
+        className="grid min-w-0 gap-3 md:gap-5"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
       >
-        <section className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <div className="flex items-end gap-1 self-start sm:self-center">
+        <section className="grid min-w-0 gap-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="section-title text-[1.4rem] leading-tight text-white sm:text-3xl">Today</h1>
+              <p className="mt-0.5 text-[13px] leading-5 text-[var(--color-text-muted)] sm:text-sm">
+                {dueCount === 0 ? "Nothing is due. Add a habit or check the roster." : "Your daily adventure"}
+              </p>
+            </div>
+            <span
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 text-[15px] text-orange-50"
+              title={`${streakForDisplay}-day streak`}
+            >
+              <StreakFlame tier={streakTier} size="xs" />
+              <PulseOnChange value={streakForDisplay}>
+                <span className="tabular-nums font-semibold">{streakForDisplay}</span>
+              </PulseOnChange>
+              <span className="sr-only">{streakForDisplay === 1 ? "day streak" : "days streak"}</span>
+            </span>
+          </div>
+
+          <GlassCard className="overflow-hidden">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-[15px] font-semibold text-white">Daily progress</h2>
+              <p className="text-[13px] font-semibold tabular-nums text-[var(--color-green)]">
+                {dueCount === 0 ? "Clear" : `${todayReward.completedCount} of ${dueCount}`}
+              </p>
+            </div>
+            <div
+              className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/10"
+              role="progressbar"
+              aria-label="Today's habits"
+              aria-valuemin={0}
+              aria-valuemax={dueCount}
+              aria-valuenow={todayReward.completedCount}
+            >
+              <div
+                className="h-full rounded-full bg-[var(--color-green)]"
+                style={{
+                  width: `${dueCount === 0 ? 0 : Math.max(progressRatio * 100, todayReward.completedCount > 0 ? 4 : 0)}%`,
+                }}
+              />
+            </div>
+          </GlassCard>
+
+          <div className="flex items-end gap-2">
             <PetPortrait
               stage={getPetProgress(completions.length).stage.id}
               completions={completions.length}
               mood={petMood}
-              className="h-20 w-28 shrink-0 sm:h-24 sm:w-36"
+              className="h-10 w-14 shrink-0"
             />
-            <p className="relative mb-6 max-w-[16rem] rounded-[1.15rem] bg-white px-3 py-2 text-sm font-semibold leading-5 text-slate-950 shadow-[0_8px_24px_rgba(0,0,0,0.28)]">
-              <span
-                aria-hidden
-                className="absolute -left-1 bottom-2.5 h-3 w-3 rotate-45 rounded-[2px] bg-white"
-              />
+            <p className="relative mb-1 min-w-0 rounded-[0.75rem] bg-white px-2.5 py-1.5 text-[12px] font-semibold leading-4 text-slate-950">
+              <span aria-hidden className="absolute -left-1 bottom-2 h-2.5 w-2.5 rotate-45 rounded-[2px] bg-white" />
               {petLine}
             </p>
-          </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="sr-only">Today</h1>
-            <div className="flex flex-wrap items-center gap-3">
-              <span
-                className="inline-flex items-center gap-1.5 text-sm text-orange-50"
-                title={`${streakForDisplay}-day streak`}
-              >
-                <StreakFlame tier={streakTier} size="xs" />
-                <PulseOnChange value={streakForDisplay}>
-                  <span className="tabular-nums font-semibold">{streakForDisplay}</span>
-                </PulseOnChange>
-              </span>
-              <div className="min-w-[10rem] flex-1 sm:max-w-xs">
-                <ExpProgress
-                  compact
-                  level={userProgress.level}
-                  currentExp={levelState.expIntoLevel}
-                  requiredExp={levelState.requiredExp}
-                  progressPercent={levelState.progressPercent}
-                />
-              </div>
+            <div className="hidden min-w-[10rem] flex-1 lg:block lg:max-w-xs">
+              <ExpProgress
+                compact
+                level={userProgress.level}
+                currentExp={levelState.expIntoLevel}
+                requiredExp={levelState.requiredExp}
+                progressPercent={levelState.progressPercent}
+              />
             </div>
           </div>
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="min-h-12 shrink-0 rounded-full hq-btn-accent px-5 py-2.5 text-sm font-semibold text-slate-950 sm:min-h-11"
-          >
-            Add a habit
-          </button>
         </section>
 
-        <StreakDevSlider
-          liveStreak={userProgress.currentStreak}
-          previewStreak={devStreakPreview}
-          onPreviewChange={setDevStreakPreview}
-        />
-
-        <GlassCard className="overflow-hidden rounded-[1.75rem]">
-          <div className="mb-5">
-            <p className="text-xs uppercase tracking-[0.28em] text-[var(--color-text-muted)]">
-              Today
-            </p>
-            <h2 className="section-title mt-1 text-2xl text-white">Today&apos;s list</h2>
+        <section className="grid min-w-0 gap-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-[15px] font-semibold text-white">Your habits</h2>
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="inline-flex min-h-11 items-center rounded-[0.7rem] px-2 text-[13px] font-semibold text-[var(--color-cyan)]"
+            >
+              <span aria-hidden>+ </span>Add a habit
+            </button>
           </div>
 
           <HabitList
@@ -303,21 +322,27 @@ export function HabitQuestApp() {
             onEdit={openEditModal}
             onDelete={deleteHabit}
           />
-        </GlassCard>
+        </section>
 
         <ClaimableRewardsStrip />
 
         {showWeeklyPace && weeklyChallenge ? (
           <Link
             href="/week"
-            className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/4 px-4 py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/50"
+            className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-white/4 px-4 py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-cyan)]"
           >
             <span className="text-[var(--color-text-muted)]">This week</span>
-            <span className="tabular-nums text-cyan-100">
+            <span className="hq-text-accent tabular-nums">
               {weeklyChallenge.progress}/{weeklyChallenge.target}
             </span>
           </Link>
         ) : null}
+
+        <StreakDevSlider
+          liveStreak={userProgress.currentStreak}
+          previewStreak={devStreakPreview}
+          onPreviewChange={setDevStreakPreview}
+        />
       </motion.div>
 
       <HabitFormModal

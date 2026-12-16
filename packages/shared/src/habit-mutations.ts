@@ -1,5 +1,11 @@
 import { isArchivedOnDate, isPausedOnDate } from "./habit-lifecycle";
-import { completionAllowed, trackingForDate } from "./habit-tracking";
+import {
+  applyDayProgress,
+  applyUpgradeMinimumToFull,
+  completionAllowed,
+  dayProgressFor,
+  trackingForDate,
+} from "./habit-tracking";
 import { applyCritMultiplier, createDefaultRewardSystems, decrementCombo, getActiveShieldDates, reconcileTodayCombo, rollCritForHabit, updateCombo } from "./rewards";
 import { settleHabitDayProgress } from "./day-settlement";
 import {
@@ -14,6 +20,7 @@ import {
 import type {
   CelebrationEvent,
   HabitCompletion,
+  HabitDayProgress,
   HabitQuestData,
   RewardSystems,
   RewardToast,
@@ -194,6 +201,74 @@ export function applyCompleteHabitForToday(
     rewardToasts: [],
     celebration: null,
   };
+}
+
+/**
+ * Attest that a quantity or counter target was actually performed.
+ * Raises today's recorded amount to the full target when it is short, then
+ * records one full finish or upgrades an existing minimum finish. It never
+ * adds the target on top of progress that already meets it.
+ */
+export function applyFinishTarget(
+  data: HabitQuestData,
+  habitId: string,
+  today: string,
+  input: { operationId: string; expectedRevision?: number },
+):
+  | { ok: true; data: HabitQuestData; progress: HabitDayProgress; completion: HabitCompletion }
+  | { ok: false; error: string; needsConfirm?: "downgrade" | "remove" } {
+  const habit = data.habits.find((entry) => entry.id === habitId);
+  if (!habit) {
+    return { ok: false, error: "Habit not found." };
+  }
+  const period = trackingForDate(habit, today);
+  if (!period || (period.kind !== "quantity" && period.kind !== "counter")) {
+    return { ok: false, error: "Finish a timed habit from the time you actually logged." };
+  }
+  const current = dayProgressFor(data, habitId, today);
+  const base = current?.amount ?? 0;
+  const existing = data.completions.find((entry) => entry.habitId === habitId && entry.date === today) ?? null;
+  if (existing && !existing.minimum && base >= period.fullTarget && current) {
+    return { ok: true, data, progress: current, completion: existing };
+  }
+
+  let working = data;
+  let progress = current;
+  if (base < period.fullTarget) {
+    const raised = applyDayProgress(data, habitId, today, {
+      op: "set",
+      amount: period.fullTarget,
+      operationId: input.operationId,
+      expectedRevision: input.expectedRevision,
+    });
+    if (!raised.ok) {
+      return raised;
+    }
+    working = raised.data;
+    progress = raised.progress;
+  } else if (input.expectedRevision !== undefined && (current?.revision ?? 0) !== input.expectedRevision) {
+    return { ok: false, error: "This progress changed somewhere else. Refresh and try again." };
+  }
+  if (!progress) {
+    return { ok: false, error: "Record the target before finishing." };
+  }
+
+  const recorded = working.completions.find((entry) => entry.habitId === habitId && entry.date === today) ?? null;
+  if (recorded?.minimum) {
+    const upgraded = applyUpgradeMinimumToFull(working, habitId, today);
+    if (!upgraded.ok) {
+      return upgraded;
+    }
+    return { ok: true, data: upgraded.data, progress, completion: upgraded.completion };
+  }
+  if (recorded) {
+    return { ok: true, data: working, progress, completion: recorded };
+  }
+  const finished = applyCompleteHabitForToday(working, habitId, today, { minimum: false });
+  if (!finished.ok || !finished.completion) {
+    return { ok: false, error: finished.ok ? "Missing completion." : finished.error };
+  }
+  return { ok: true, data: finished.data, progress, completion: finished.completion };
 }
 
 export function applyUncompleteHabitForToday(

@@ -70,6 +70,7 @@ async function post(path: string, cookie: string | null, body: unknown) {
     habit?: { trackingPeriods?: Array<{ kind?: string }> };
     dayProgress?: Array<{ amount?: number; operationIds?: string[] }>;
     activeTimer?: { timeZone?: string; status?: string } | null;
+    completion?: { minimum?: boolean; expEarned?: number };
   };
   return { status: response.status, payload };
 }
@@ -537,6 +538,188 @@ describe("authenticated measured HTTP mutations", () => {
         client.release();
         await pool.end();
       }
+    }
+  });
+
+  it("finishes a counter target once, including the unlogged remainder", async () => {
+    const stamp = Date.now();
+    const email = `hq212-finish-${stamp}@example.invalid`;
+    const today = getTodayDateKey();
+    const pool = createTestPool(1);
+    const client = await pool.connect();
+    const now = new Date().toISOString();
+    const userId = randomUUID();
+    const token = randomBytes(32).toString("hex");
+    const tokenHash = createHash("sha256").update(`${token}:${authSecret()}`).digest("hex");
+    await client.query(
+      `INSERT INTO users (id, email, password_hash, display_name, uid, role, created_at, updated_at)
+       VALUES ($1, $2, 'not-a-login', 'Finish', $3, 'user', $4, $4)`,
+      [userId, email, generateUid(), now],
+    );
+    await client.query(
+      `INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [randomUUID(), userId, tokenHash, new Date(Date.now() + 86400000).toISOString(), now],
+    );
+    const cookie = `habitquest_session=${token}`;
+    try {
+      const saved = await post("/api/v1/saves", cookie, { payload: createSeedData() });
+      assert.equal(saved.status, 200, saved.payload.error);
+      const created = await post("/api/v1/habits", cookie, habitForm("Push-ups", {
+        trackingKind: "counter",
+        trackingFull: "50",
+        trackingUnit: "reps",
+        trackingStep: "10",
+      }));
+      assert.equal(created.status, 201, created.payload.error);
+      const habitId = created.payload.habitId;
+      assert.ok(habitId);
+      const anonymous = await post(`/api/v1/habits/${habitId}/finish`, null, {
+        dateKey: today,
+        operationId: "1:anon",
+      });
+      assert.equal(anonymous.status, 401);
+      const stepped = await post(`/api/v1/habits/${habitId}/progress`, cookie, {
+        dateKey: today,
+        op: "increment",
+        operationId: "1:reps",
+        expectedRevision: 0,
+      });
+      assert.equal(stepped.status, 200, stepped.payload.error);
+      assert.equal(stepped.payload.dayProgress?.[0]?.amount, 10);
+      const finished = await post(`/api/v1/habits/${habitId}/finish`, cookie, {
+        dateKey: today,
+        operationId: "2:finish",
+        expectedRevision: 1,
+      });
+      assert.equal(finished.status, 200, finished.payload.error);
+      assert.equal(finished.payload.dayProgress?.[0]?.amount, 50);
+      assert.notEqual(finished.payload.completion?.minimum, true);
+      const replay = await post(`/api/v1/habits/${habitId}/finish`, cookie, {
+        dateKey: today,
+        operationId: "2:finish",
+        expectedRevision: 1,
+      });
+      assert.equal(replay.status, 200, replay.payload.error);
+      const rows = await client.query(
+        `SELECT
+           (SELECT amount FROM habit_day_progress WHERE habit_id = $1) AS amount,
+           (SELECT count(*)::int FROM habit_completions WHERE habit_id = $1) AS finishes`,
+        [habitId],
+      );
+      assert.equal(Number(rows.rows[0].amount), 50);
+      assert.equal(Number(rows.rows[0].finishes), 1);
+    } finally {
+      await client.query("DELETE FROM users WHERE id = $1", [userId]);
+      client.release();
+      await pool.end();
+    }
+  });
+
+  it("rejects a stale finish, hides another owner's habit, and keeps one overlapping finish", async () => {
+    const stamp = Date.now();
+    const ownerEmail = `hq212-race-${stamp}@example.invalid`;
+    const otherEmail = `hq212-race-other-${stamp}@example.invalid`;
+    const today = getTodayDateKey();
+    const pool = createTestPool(2);
+    const client = await pool.connect();
+    async function openAccount(email: string) {
+      const now = new Date().toISOString();
+      const userId = randomUUID();
+      const token = randomBytes(32).toString("hex");
+      const tokenHash = createHash("sha256").update(`${token}:${authSecret()}`).digest("hex");
+      await client.query(
+        `INSERT INTO users (id, email, password_hash, display_name, uid, role, created_at, updated_at)
+         VALUES ($1, $2, 'not-a-login', 'Race', $3, 'user', $4, $4)`,
+        [userId, email, generateUid(), now],
+      );
+      await client.query(
+        `INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [randomUUID(), userId, tokenHash, new Date(Date.now() + 86400000).toISOString(), now],
+      );
+      return { userId, cookie: `habitquest_session=${token}` };
+    }
+    try {
+      const owner = await openAccount(ownerEmail);
+      const other = await openAccount(otherEmail);
+      assert.equal((await post("/api/v1/saves", owner.cookie, { payload: createSeedData() })).status, 200);
+      assert.equal((await post("/api/v1/saves", other.cookie, { payload: createSeedData() })).status, 200);
+      const created = await post("/api/v1/habits", owner.cookie, habitForm("Pages", {
+        trackingKind: "quantity",
+        trackingFull: "2",
+        trackingUnit: "pages",
+        trackingStep: "0.5",
+      }));
+      assert.equal(created.status, 201, created.payload.error);
+      const habitId = created.payload.habitId;
+      assert.ok(habitId);
+
+      const foreign = await post(`/api/v1/habits/${habitId}/finish`, other.cookie, {
+        dateKey: today,
+        operationId: "1:other",
+      });
+      assert.equal(foreign.payload.ok, false);
+      assert.match(foreign.payload.error ?? "", /not found/i);
+
+      const early = await post(`/api/v1/habits/${habitId}/progress`, owner.cookie, {
+        dateKey: today,
+        op: "set",
+        amount: 500,
+        operationId: "1:half",
+        expectedRevision: 0,
+      });
+      assert.equal(early.status, 200, early.payload.error);
+      assert.equal(early.payload.dayProgress?.[0]?.amount, 500);
+      const incomplete = await client.query(
+        "SELECT count(*)::int AS n FROM habit_completions WHERE habit_id = $1",
+        [habitId],
+      );
+      assert.equal(incomplete.rows[0].n, 0);
+
+      const stale = await post(`/api/v1/habits/${habitId}/finish`, owner.cookie, {
+        dateKey: today,
+        operationId: "2:stale",
+        expectedRevision: 0,
+      });
+      assert.equal(stale.payload.ok, false);
+      assert.match(stale.payload.error ?? "", /somewhere else/i);
+
+      const wrongDay = await post(`/api/v1/habits/${habitId}/finish`, owner.cookie, {
+        dateKey: "2020-01-01",
+        operationId: "2:old",
+        expectedRevision: 1,
+      });
+      assert.equal(wrongDay.payload.ok, false);
+
+      const [left, right] = await Promise.all([
+        post(`/api/v1/habits/${habitId}/finish`, owner.cookie, {
+          dateKey: today,
+          operationId: "2:left",
+          expectedRevision: 1,
+        }),
+        post(`/api/v1/habits/${habitId}/finish`, owner.cookie, {
+          dateKey: today,
+          operationId: "2:right",
+          expectedRevision: 1,
+        }),
+      ]);
+      const outcomes = [left, right];
+      assert.equal(outcomes.filter((entry) => entry.status === 200 && entry.payload.ok !== false).length >= 1, true);
+      const rows = await client.query(
+        `SELECT
+           (SELECT amount FROM habit_day_progress WHERE habit_id = $1) AS amount,
+           (SELECT count(*)::int FROM habit_completions WHERE habit_id = $1) AS finishes,
+           (SELECT exp_earned FROM habit_completions WHERE habit_id = $1) AS exp`,
+        [habitId],
+      );
+      assert.equal(Number(rows.rows[0].amount), 2000);
+      assert.equal(Number(rows.rows[0].finishes), 1);
+      assert.ok(Number(rows.rows[0].exp) === 10 || Number(rows.rows[0].exp) === 20);
+    } finally {
+      await client.query("DELETE FROM users WHERE email = ANY($1::text[])", [[ownerEmail, otherEmail]]);
+      client.release();
+      await pool.end();
     }
   });
 });

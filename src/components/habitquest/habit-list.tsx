@@ -1,14 +1,14 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useIsClient } from "~/hooks/use-is-client";
 import { createPortal } from "react-dom";
 import { ConfirmDialog } from "~/components/habitquest/confirm-dialog";
 import { HabitMeasureControls } from "~/components/habitquest/habit-measure-controls";
 import { HabitHistoryCalendar, HabitMasteryView, masteryRankColor } from "~/components/habitquest/habit-mastery-panel";
 import { useDialogA11y } from "~/hooks/use-dialog-a11y";
-import { CLEARED_TODAY_LABEL, DIFFICULTY_LABELS } from "~/lib/habitquest/constants";
+import { DIFFICULTY_LABELS } from "~/lib/habitquest/constants";
 import { describeRecurrence, formatNumber, getDifficultyExp, getTodayDateKey } from "~/lib/habitquest/utils";
 import {
   describeHabitCue,
@@ -17,13 +17,20 @@ import {
 } from "~/lib/habitquest/habit-loop";
 import {
   finishCountsByHabit,
+  formatTrackedAmount,
   masteryExpFromFinishCounts,
   masteryProgressFromExp,
   shouldOfferReflection,
+  timerElapsedSeconds,
   trackingForDate,
+  type HabitDayProgress,
+  type HabitTimerSession,
+  type HabitTrackingPeriod,
   type MasteryRankId,
+  type TrackingKind,
 } from "@habitquest/shared";
 import { cn } from "~/lib/ui/cn";
+import { useHabitQuestStore } from "~/store/habitquest-store";
 import type { HabitPendingAction } from "~/store/habitquest-store";
 import type { CompletionReflection, CompletionReflectionRecord, Habit, HabitCompletion } from "~/types/habitquest";
 
@@ -57,6 +64,31 @@ interface HabitListProps {
   onResume?: (habitId: string) => void;
   /** Compact rank and level on the Habits list. Today leaves this off. */
   showMastery?: boolean;
+  /**
+   * perform: Today, with finish controls.
+   * manage: the roster, with schedule and an edit action. Finishing stays on Today.
+   */
+  presentation?: "perform" | "manage";
+}
+
+const TRACKING_LABEL: Record<string, string> = {
+  simple: "Check",
+  quantity: "Amount",
+  counter: "Count",
+  duration: "Time",
+};
+
+function trackingLabel(habit: Habit, date: string) {
+  const periods = [...(habit.trackingPeriods ?? [])].sort((left, right) =>
+    left.effectiveFrom.localeCompare(right.effectiveFrom),
+  );
+  let kind = "simple";
+  for (const period of periods) {
+    if (period.effectiveFrom <= date) {
+      kind = period.kind;
+    }
+  }
+  return TRACKING_LABEL[kind] ?? "Check";
 }
 
 function pendingHabitLabel(action: HabitPendingAction | undefined) {
@@ -109,9 +141,13 @@ export function HabitList({
   onPause,
   onResume,
   showMastery = false,
+  presentation = "perform",
 }: HabitListProps) {
+  const managing = presentation === "manage";
   const catalog = allHabits ?? habits;
   const todayKey = dateKey || getTodayDateKey();
+  const dayProgress = useHabitQuestStore((state) => state.dayProgress);
+  const activeTimer = useHabitQuestStore((state) => state.activeTimer);
   const masteryBadges = useMemo(() => {
     const badges = new Map<string, { label: string; level: number; rankId: MasteryRankId }>();
     if (!showMastery) {
@@ -130,6 +166,12 @@ export function HabitList({
     return badges;
   }, [completions, habits, showMastery, todayKey]);
   const [menuHabit, setMenuHabit] = useState<Habit | null>(null);
+  const [adjustHabitId, setAdjustHabitId] = useState<string | null>(null);
+  const [actionMenu, setActionMenu] = useState<{
+    habit: Habit;
+    top: number;
+    left: number;
+  } | null>(null);
   const [deleteHabit, setDeleteHabit] = useState<Habit | null>(null);
   const [undoWarn, setUndoWarn] = useState<{
     habit: Habit;
@@ -168,13 +210,13 @@ export function HabitList({
 
   if (!habits.length) {
     return (
-      <div className="rounded-3xl border border-dashed border-white/10 bg-white/4 p-8 text-center">
-        <p className="text-[var(--color-text-muted)]">{emptyMessage}</p>
+      <div className="rounded-[0.9rem] border border-dashed border-white/10 bg-white/4 px-4 py-6 text-center">
+        <p className="text-[13px] text-[var(--color-text-muted)]">{emptyMessage}</p>
         {onEmptyAction && emptyActionLabel ? (
           <button
             type="button"
             onClick={onEmptyAction}
-            className="mt-4 rounded-full hq-btn-accent px-5 py-3 text-sm font-semibold text-slate-950 transition hover:scale-[1.02]"
+            className="mt-3 rounded-[0.75rem] hq-btn-accent px-4 text-sm font-semibold"
           >
             {emptyActionLabel}
           </button>
@@ -185,7 +227,7 @@ export function HabitList({
 
   return (
     <>
-      <div className="space-y-3">
+      <div className="min-w-0 space-y-2.5">
         {habits.map((habit, index) => {
           const completed = completedHabitIds.has(habit.id);
           const dueToday = dueHabitIds?.has(habit.id) ?? true;
@@ -203,8 +245,13 @@ export function HabitList({
             (entry) => entry.habitId === habit.id && entry.date === dateKey,
           );
           const tiny = habit.tinyVersion.trim();
-          const measured = Boolean(trackingForDate(habit, dateKey));
+          const period = trackingForDate(habit, dateKey);
+          const measured = Boolean(period);
           const mastery = showMastery ? masteryBadges.get(habit.id) : undefined;
+          const kind = period?.kind ?? "simple";
+          const measuredLine = period
+            ? measuredProgressLine(habit.id, period, dayProgress, activeTimer, todayKey)
+            : null;
 
           return (
             <motion.article
@@ -213,45 +260,60 @@ export function HabitList({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ delay: completed ? 0 : index * 0.03, type: "spring", stiffness: 380, damping: 24 }}
               className={cn(
-                "relative min-w-0 overflow-hidden rounded-[1.35rem] border p-4 transition sm:rounded-3xl sm:p-5",
+                "relative min-w-0 overflow-hidden rounded-[0.9rem] border p-3 transition sm:rounded-[1.15rem] sm:p-4",
                 completed
-                  ? "border-amber-300/20 bg-amber-300/8"
-                  : isNext
-                    ? "border-cyan-300/35 bg-cyan-300/8"
-                    : "border-white/10 bg-white/4 hover:border-white/18 hover:bg-white/6",
+                  ? "border-emerald-300/20 bg-emerald-300/6"
+                  : isNext && !managing
+                    ? "hq-card-next"
+                    : "border-[var(--color-border)] bg-[var(--color-bg-muted)]",
                 pendingSync && "opacity-80",
               )}
             >
-              {isNext ? (
+              {isNext && !managing ? (
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute inset-y-3 left-0 w-1 rounded-full bg-cyan-300 shadow-[0_0_18px_4px_rgba(103,232,249,0.55)]"
+                  className="hq-next-mark pointer-events-none absolute inset-y-3 left-0 w-1 rounded-full"
                 />
               ) : null}
 
-              <div className={cn("flex min-w-0 items-center gap-3", isNext && "pl-2")}>
+              <div className={cn("flex min-w-0 items-start gap-2.5", isNext && "pl-1.5")}>
+                <span
+                  aria-hidden
+                  className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.7rem] bg-[color-mix(in_srgb,var(--color-cyan)_14%,transparent)] text-[var(--color-cyan)]"
+                >
+                  <HabitKindIcon kind={kind} />
+                </span>
                 <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <h3 className="min-w-0 truncate text-base font-semibold text-white sm:text-xl">
+                  <div className="flex min-w-0 items-start gap-2">
+                    <h3 className="min-w-0 break-words text-[15px] font-semibold leading-5 text-white sm:text-base" title={habit.title}>
                       {habit.title}
                     </h3>
-                    {isNext ? (
-                      <span className="shrink-0 rounded-full bg-cyan-300/20 px-2 py-0.5 text-[11px] uppercase tracking-[0.16em] text-cyan-100">
+                    {isNext && !managing ? (
+                      <span className="hq-chip-accent shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em]">
                         Next
                       </span>
                     ) : null}
                     {habit.archivedAt ? (
-                      <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
+                      <span className="shrink-0 rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em] text-[var(--color-text-muted)]">
                         Archived
                       </span>
                     ) : habit.pausedAt ? (
-                      <span className="shrink-0 rounded-full bg-amber-300/15 px-2 py-0.5 text-[11px] uppercase tracking-[0.16em] text-amber-100">
+                      <span className="shrink-0 rounded-full bg-amber-300/15 px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em] text-amber-100">
                         Paused
                       </span>
                     ) : null}
                   </div>
-                  {showDueBadge || pendingSync || mastery ? (
-                    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
+                  {managing ? (
+                    <p className="mt-0.5 text-[12px] leading-4 text-[var(--color-text-muted)]">{describeRecurrence(habit)}</p>
+                  ) : completed && !measured ? (
+                    <p className="mt-0.5 text-[12px] leading-4 text-[var(--color-text-muted)]">Completed</p>
+                  ) : measuredLine && !managing ? (
+                    <p className="mt-0.5 text-[12px] leading-4 text-[var(--color-text-muted)]">{measuredLine}</p>
+                  ) : subtitle ? (
+                    <p className="mt-0.5 truncate text-[12px] leading-4 text-[var(--color-text-muted)]">{subtitle}</p>
+                  ) : null}
+                  {showDueBadge || pendingSync || mastery || managing ? (
+                    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">
                       {mastery ? (
                         <span
                           className="max-w-full truncate text-[11px] font-semibold"
@@ -264,7 +326,7 @@ export function HabitList({
                       {showDueBadge ? (
                         <span
                           className={cn(
-                            "rounded-full px-2 py-0.5 text-[11px] uppercase tracking-[0.16em]",
+                            "rounded-full px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em]",
                             dueToday
                               ? "bg-cyan-300/10 text-cyan-200"
                               : "bg-white/7 text-[var(--color-text-muted)]",
@@ -273,95 +335,151 @@ export function HabitList({
                           {dueToday ? "Due today" : "Not due"}
                         </span>
                       ) : null}
+                      {managing ? (
+                        <span className="rounded-full border border-[var(--color-border)] px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em] text-[var(--color-text-muted)]">
+                          {trackingLabel(habit, todayKey)}
+                        </span>
+                      ) : null}
+                      {managing && completed ? (
+                        <span className="hq-status-done">Done today</span>
+                      ) : null}
                       {pendingSync ? (
-                        <span className="text-xs text-[var(--color-text-muted)]">{pendingLabel}</span>
+                        <span className="text-[12px] text-[var(--color-text-muted)]">{pendingLabel}</span>
                       ) : null}
                     </div>
                   ) : null}
-                  {subtitle ? (
-                    <p className="mt-1 truncate text-sm text-[var(--color-text-muted)]">{subtitle}</p>
+                  {managing && subtitle ? (
+                    <p className="mt-0.5 truncate text-[12px] leading-4 text-[var(--color-text-muted)]">{subtitle}</p>
+                  ) : null}
+                  {!managing && measured && subtitle ? (
+                    <p className="mt-0.5 truncate text-[12px] leading-4 text-[var(--color-text-muted)]">{subtitle}</p>
                   ) : null}
                   {completed && todayCompletion?.minimum ? (
-                    <p className="mt-1 text-sm text-[var(--color-text-muted)]">Counted as the minimum.</p>
+                    <p className="mt-0.5 text-[12px] text-[var(--color-text-muted)]">Counted as the minimum.</p>
                   ) : null}
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
-                  {measured && !completed ? null : completed && onUncomplete ? (
-                    <button
-                      type="button"
-                      onClick={() => requestUncomplete(habit)}
-                      disabled={pendingSync}
-                      className={cn(
-                        "min-h-11 rounded-full border border-amber-300/20 bg-amber-300/10 px-3 py-2 text-sm text-amber-100 transition",
-                        pendingSync ? "cursor-not-allowed opacity-60" : "hover:bg-amber-300/16",
-                      )}
-                    >
-                      {pendingSync ? pendingLabel : "Undo"}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onComplete(habit.id)}
-                      disabled={pendingSync || completed || notDue}
-                      title={
-                        pendingSync
-                          ? pendingLabel
-                          : completed
-                            ? CLEARED_TODAY_LABEL
-                            : notDue
-                              ? "Not due"
-                              : "Done"
-                      }
-                      aria-label={
-                        pendingSync
-                          ? pendingLabel
-                          : completed
-                            ? `${habit.title} cleared`
-                            : notDue
-                              ? `${habit.title} is not due`
-                              : `Mark ${habit.title} done`
-                      }
-                      className={cn(
-                        "flex h-11 w-11 items-center justify-center rounded-full",
-                        pendingSync || completed || notDue
-                          ? "cursor-not-allowed border border-white/10 bg-white/5 text-[var(--color-text-muted)]"
-                          : "hq-btn-accent text-slate-950 active:scale-[0.98]",
-                      )}
-                    >
+                <div className="flex shrink-0 items-center gap-1">
+                  {!managing && completed ? (
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-green)_18%,transparent)] text-[var(--color-green)]" aria-hidden>
                       <CheckIcon />
+                    </span>
+                  ) : null}
+                  {managing ? (
+                    <button
+                      type="button"
+                      onClick={() => onEdit(habit)}
+                      disabled={pendingSync}
+                      aria-label={`Edit ${habit.title}`}
+                      className="hq-btn-secondary inline-flex min-h-11 items-center rounded-[0.7rem] px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Edit
                     </button>
-                  )}
+                  ) : null}
                   <button
                     type="button"
-                    onClick={() => setMenuHabit(habit)}
+                    onClick={(event) => {
+                      if (!managing && measured) {
+                        if (actionMenu?.habit.id === habit.id) {
+                          setActionMenu(null);
+                          return;
+                        }
+                        const rect = event.currentTarget.getBoundingClientRect();
+                        const menuWidth = 168;
+                        const left = Math.min(
+                          Math.max(8, rect.right - menuWidth),
+                          window.innerWidth - menuWidth - 8,
+                        );
+                        const top = rect.bottom + 6 + 104 > window.innerHeight
+                          ? Math.max(8, rect.top - 110)
+                          : rect.bottom + 6;
+                        setActionMenu({ habit, top, left });
+                        return;
+                      }
+                      setMenuHabit(habit);
+                    }}
                     disabled={pendingSync}
-                    aria-haspopup="dialog"
-                    title="Details"
-                    aria-label={`View details for ${habit.title}`}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 text-[var(--color-text-muted)] transition hover:border-white/20 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                    aria-haspopup={!managing && measured ? "menu" : "dialog"}
+                    aria-expanded={!managing && measured ? actionMenu?.habit.id === habit.id : undefined}
+                    title={!managing && measured ? "More actions" : "Details"}
+                    aria-label={
+                      !managing && measured
+                        ? `More actions for ${habit.title}`
+                        : `View details for ${habit.title}`
+                    }
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.7rem] text-[var(--color-text-muted)] transition hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <InfoIcon />
+                    <MoreIcon />
                   </button>
                 </div>
               </div>
-              {measured ? <HabitMeasureControls habit={habit} completed={completed} /> : null}
-              {!measured && !completed && tiny && onCompleteMinimum ? (
+              {!managing && !measured && !completed ? (
+                <div className="mt-2.5 flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                  <button
+                    type="button"
+                    onClick={() => onComplete(habit.id)}
+                    disabled={pendingSync || notDue}
+                    title={pendingSync ? pendingLabel : notDue ? "Not due" : "Done"}
+                    aria-label={
+                      pendingSync
+                        ? pendingLabel
+                        : notDue
+                          ? `${habit.title} is not due`
+                          : `Mark ${habit.title} done`
+                    }
+                    className={cn(
+                      "flex min-h-11 w-full items-center justify-center rounded-[0.75rem] px-5 text-sm font-semibold sm:w-auto sm:min-w-[7.5rem]",
+                      pendingSync || notDue
+                        ? "cursor-not-allowed border border-white/10 bg-white/5 text-[var(--color-text-muted)]"
+                        : "hq-btn-accent active:scale-[0.99]",
+                    )}
+                  >
+                    {pendingSync ? pendingLabel : "Finish"}
+                  </button>
+                  {tiny && onCompleteMinimum ? (
+                    <button
+                      type="button"
+                      onClick={() => onCompleteMinimum(habit.id)}
+                      disabled={pendingSync || notDue}
+                      className={cn(
+                        "min-h-11 w-full min-w-0 rounded-[0.7rem] border border-white/10 px-3 py-2 text-left text-[13px] text-[var(--color-text-muted)] transition sm:w-auto sm:max-w-full",
+                        pendingSync || notDue
+                          ? "cursor-not-allowed opacity-60"
+                          : "hover:border-white/20 hover:text-white",
+                      )}
+                    >
+                      Do minimum: {tiny}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              {!managing && completed && onUncomplete ? (
                 <button
                   type="button"
-                  onClick={() => onCompleteMinimum(habit.id)}
-                  disabled={pendingSync || notDue}
+                  onClick={() => requestUncomplete(habit)}
+                  disabled={pendingSync}
+                  aria-label={
+                    measured
+                      ? `Undo finish for ${habit.title}. The amount you logged stays.`
+                      : `Undo finish for ${habit.title}`
+                  }
                   className={cn(
-                    "mt-3 min-h-11 w-full rounded-full border border-white/10 px-4 py-2 text-left text-sm text-[var(--color-text-muted)] transition",
-                    pendingSync || notDue
-                      ? "cursor-not-allowed opacity-60"
-                      : "hover:border-white/20 hover:text-white",
+                    "mt-2 min-h-11 rounded-[0.7rem] px-1 text-sm text-amber-100",
+                    pendingSync ? "cursor-not-allowed opacity-60" : "hover:text-white",
                   )}
                 >
-                  Do minimum: {tiny}
+                  {pendingSync ? pendingLabel : "Undo finish"}
                 </button>
               ) : null}
-              {completed && reflectionHabitId === habit.id && onReflect ? (
+              {measured && !managing ? (
+                <HabitMeasureControls
+                  habit={habit}
+                  completed={completed}
+                  editorOpen={adjustHabitId === habit.id}
+                  onEditorOpenChange={(open) => setAdjustHabitId(open ? habit.id : null)}
+                />
+              ) : null}
+              {!managing && completed && reflectionHabitId === habit.id && onReflect ? (
                 <ReflectionPrompt
                   habit={habit}
                   onAnswer={(value) => onReflect(habit.id, value)}
@@ -372,6 +490,25 @@ export function HabitList({
           );
         })}
       </div>
+
+      <HabitActionMenu
+        menu={actionMenu}
+        onClose={() => setActionMenu(null)}
+        onDetails={() => {
+          if (!actionMenu) {
+            return;
+          }
+          setMenuHabit(actionMenu.habit);
+          setActionMenu(null);
+        }}
+        onAdjust={() => {
+          if (!actionMenu) {
+            return;
+          }
+          setAdjustHabitId(actionMenu.habit.id);
+          setActionMenu(null);
+        }}
+      />
 
       <HabitDetailDialog
         habit={menuHabit ? catalog.find((entry) => entry.id === menuHabit.id) ?? menuHabit : null}
@@ -454,7 +591,7 @@ export function HabitList({
 
       <ConfirmDialog
         open={Boolean(undoWarn)}
-        title="Undo this habit?"
+        title="Undo this finish?"
         description={
           undoWarn
             ? `Undoing "${undoWarn.habit.title}" takes back ${formatNumber(undoWarn.clawback)} coin${undoWarn.clawback === 1 ? "" : "s"} you already spent. Your balance becomes ${formatNumber(undoWarn.coinsAfter)}. That's allowed — it stays there until you earn more. You keep anything you bought.`
@@ -480,7 +617,7 @@ export function HabitList({
           }}
           className="min-h-12 rounded-full hq-btn-accent px-5 py-3 text-sm font-semibold text-slate-950"
         >
-          Undo
+          Undo finish
         </button>
       </ConfirmDialog>
     </>
@@ -538,7 +675,7 @@ function HabitDetailDialog({
   const pausing = habit !== null && pausingId === habit.id;
   const [resumeOn, setResumeOn] = useState(tomorrowDateKey);
   const panelRef = useRef<HTMLDivElement>(null);
-  useDialogA11y(panelRef, onClose);
+  useDialogA11y(panelRef, onClose, mounted && habit !== null);
 
   if (!mounted) {
     return null;
@@ -564,7 +701,7 @@ function HabitDetailDialog({
             aria-modal="true"
             aria-labelledby="habit-detail-title"
             tabIndex={-1}
-            className="glass-panel flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-[1.5rem] border border-white/10 outline-none sm:rounded-[1.75rem]"
+            className="glass-panel flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-[1.5rem] border border-white/10 outline-none sm:rounded-[0.9rem] sm:rounded-[1.15rem]"
             initial={{ y: 24, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 16, opacity: 0 }}
@@ -573,7 +710,7 @@ function HabitDetailDialog({
             <div className="flex items-start justify-between gap-3 px-5 pt-5">
               <div className="min-w-0">
                 <p className="text-xs uppercase tracking-[0.22em] text-[var(--color-text-muted)]">Habit</p>
-                <h2 id="habit-detail-title" className="section-title mt-2 truncate text-2xl text-white">
+                <h2 id="habit-detail-title" className="section-title mt-2 break-words text-2xl text-white">
                   {habit.title}
                 </h2>
               </div>
@@ -630,7 +767,7 @@ function HabitDetailDialog({
               role="tabpanel"
               id={`habit-panel-${section}`}
               aria-labelledby={`habit-tab-${section}`}
-              className="mt-4 grid min-h-0 flex-1 gap-4 overflow-y-auto px-5 pb-4"
+              className="mt-4 grid min-h-0 flex-1 gap-4 overflow-y-auto px-5 pb-6"
             >
               {section === "mastery" ? (
                 <HabitMasteryView habit={habit} completions={completions} today={today} />
@@ -817,6 +954,139 @@ function ReflectionPrompt({
   );
 }
 
+function HabitActionMenu({
+  menu,
+  onClose,
+  onDetails,
+  onAdjust,
+}: {
+  menu: { habit: Habit; top: number; left: number } | null;
+  onClose: () => void;
+  onDetails: () => void;
+  onAdjust: () => void;
+}) {
+  const mounted = useIsClient();
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menu) {
+      return;
+    }
+    function handlePointerDown(event: MouseEvent) {
+      const target = event.target;
+      if (panelRef.current?.contains(target as Node)) {
+        return;
+      }
+      if (target instanceof Element && target.closest("button[aria-haspopup='menu']")) {
+        return;
+      }
+      onClose();
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menu, onClose]);
+
+  if (!mounted || !menu) {
+    return null;
+  }
+
+  return createPortal(
+    <div
+      ref={panelRef}
+      role="menu"
+      aria-label={`Actions for ${menu.habit.title}`}
+      className="fixed z-[70] w-[10.5rem] rounded-[0.75rem] border border-[var(--color-border)] bg-[var(--color-bg-muted)] p-1 shadow-[0_16px_40px_rgba(0,0,0,0.35)]"
+      style={{ top: menu.top, left: menu.left }}
+    >
+      <button
+        type="button"
+        role="menuitem"
+        onClick={onDetails}
+        className="flex min-h-11 w-full items-center rounded-[0.6rem] px-3 text-left text-sm text-white hover:bg-white/5"
+      >
+        Details
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        onClick={onAdjust}
+        className="flex min-h-11 w-full items-center rounded-[0.6rem] px-3 text-left text-sm text-white hover:bg-white/5"
+      >
+        Adjust
+      </button>
+    </div>,
+    document.body,
+  );
+}
+
+function measuredProgressLine(
+  habitId: string,
+  period: HabitTrackingPeriod,
+  dayProgress: HabitDayProgress[] | undefined,
+  activeTimer: HabitTimerSession | null | undefined,
+  dateKey: string,
+) {
+  const stored = dayProgress?.find((entry) => entry.habitId === habitId && entry.date === dateKey)?.amount ?? 0;
+  const shown =
+    activeTimer?.habitId === habitId
+      ? timerElapsedSeconds(activeTimer, new Date().toISOString()).seconds
+      : stored;
+  const current = formatTrackedAmount(period.kind, shown);
+  const target = formatTrackedAmount(period.kind, period.fullTarget);
+  const unit = period.kind === "duration" ? "" : period.unit;
+  return `${current} / ${target}${unit ? ` ${unit}` : ""}`;
+}
+
+function HabitKindIcon({ kind }: { kind: TrackingKind | "simple" }) {
+  if (kind === "counter") {
+    return (
+      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden>
+        <path d="M7 8h10M7 12h10M7 16h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (kind === "quantity") {
+    return (
+      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden>
+        <path d="M6 7h12v10H6z" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M9 12h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (kind === "duration") {
+    return (
+      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden>
+        <circle cx="12" cy="12" r="7.2" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M12 8.5V12l2.4 1.6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M6 12.5 10 16.5 18 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function MoreIcon() {
+  return (
+    <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <circle cx="6.5" cy="12" r="1.5" />
+      <circle cx="12" cy="12" r="1.5" />
+      <circle cx="17.5" cy="12" r="1.5" />
+    </svg>
+  );
+}
+
 function DetailRow({ label, value }: { label: string; value: string }) {
   const missing = value === "Not set";
   return (
@@ -826,16 +1096,6 @@ function DetailRow({ label, value }: { label: string; value: string }) {
         {value}
       </p>
     </div>
-  );
-}
-
-function InfoIcon() {
-  return (
-    <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M12 11v5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      <path d="M12 8h.01" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-    </svg>
   );
 }
 

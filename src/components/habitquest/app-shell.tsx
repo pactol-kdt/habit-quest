@@ -31,12 +31,11 @@ const THEME_STYLE_KEYS = [
 function BootLoader({ message = "Gathering your path…" }: { message?: string }) {
   return (
     <div className="relative flex min-h-screen items-center justify-center px-4">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.16),_transparent_45%),radial-gradient(circle_at_bottom,_rgba(251,191,36,0.1),_transparent_40%)]" />
-      <div className="glass-panel relative z-10 flex w-full max-w-md flex-col items-center gap-5 rounded-[2rem] px-8 py-12 text-center">
+      <div className="glass-panel relative z-10 flex w-full max-w-md flex-col items-center gap-5 rounded-[1.25rem] px-8 py-12 text-center">
         <BrandMark
           alt="HabitQuest"
           priority
-          className="h-20 w-20 rounded-2xl border border-white/10 object-cover shadow-[0_0_40px_rgba(56,217,255,0.12)]"
+          className="h-20 w-20 rounded-2xl border border-[var(--color-border)] object-cover"
         />
         <h1 className="section-title text-3xl text-white sm:text-4xl">Habit Quest</h1>
         <div
@@ -119,7 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div
         id="main-content"
         tabIndex={-1}
-        className="mx-auto min-w-0 w-full max-w-7xl px-3 pb-[calc(5.75rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 md:px-6 md:pt-8 lg:pb-10"
+        className="mx-auto min-w-0 w-full max-w-6xl px-4 pb-[calc(6.75rem+env(safe-area-inset-bottom))] pt-3 sm:px-4 md:px-6 md:pt-5 lg:pb-12"
       >
         {children}
       </div>
